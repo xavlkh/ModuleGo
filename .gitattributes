@@ -1,0 +1,2 @@
+# Keep shell scripts LF even when checked out/committed on Windows — they run on Linux (GCE VM, GitHub runners).
+*.sh text eol=lf

@@ -1,12 +1,16 @@
 """Gunicorn settings and Prometheus multiprocess lifecycle hooks."""
 
+import os
+
 from prometheus_flask_exporter.multiprocess import (
     GunicornPrometheusMetrics,
 )
 
-bind = "0.0.0.0:5000"
-workers = 4
-timeout = 30
+# Hosts may inject PORT; Docker Compose has none, so fall back to 5000.
+bind = f"0.0.0.0:{os.environ.get('PORT', '5000')}"
+workers = int(os.environ.get('WEB_CONCURRENCY', '2'))
+threads = 4
+timeout = 60
 preload_app = True
 
 
