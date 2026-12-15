@@ -2,13 +2,17 @@
 
 Production runs on a single **Compute Engine `e2-micro` VM** in one of the
 Always Free US regions, using Docker Compose (`docker-compose.gce.yml`):
-PostgreSQL 16 + the Flask/Gunicorn container built by GitHub Actions and pulled
-from GHCR. Deploys happen over SSH from GitHub Actions — no GCP credentials are
-stored in GitHub.
+PostgreSQL 16, the Flask/Gunicorn container built by GitHub Actions and pulled
+from GHCR, Prometheus + Grafana monitoring, and Caddy terminating HTTPS for
+`mg.xavlee.com` and `status.mg.xavlee.com` with automatic Let's Encrypt
+certificates. Deploys happen over SSH from GitHub Actions — no GCP credentials
+are stored in GitHub.
 
 ```
 push to master ─→ GitHub Actions ─→ GHCR image digest ─→ SSH ─→ GCE e2-micro VM
-                                                                 ├─ app  (:80 → gunicorn :5000)
+                                                                 ├─ caddy (:80/:443 → app:5000, grafana:3000)
+                                                                 ├─ app  (gunicorn :5000) + prometheus + exporter
+                                                                 ├─ grafana (Docker volume)
                                                                  └─ postgres:16-alpine (Docker volume)
 ```
 
@@ -42,7 +46,8 @@ Things to watch:
   A page load is a few hundred KB, so this is fine for a class project but not
   unlimited public traffic. Set a budget alert (section 8).
 - **Stop/start releases the ephemeral IP.** If you stop the VM, update the
-  `VM_HOST` GitHub secret with the new IP.
+  `VM_HOST` GitHub secret and both DNS `A` records (`mg.xavlee.com`,
+  `status.mg.xavlee.com`) with the new IP.
 
 ---
 
@@ -78,7 +83,8 @@ cd ModuleGo
 
 ## 2. Create the VM (one-time)
 
-Create the firewall rule for HTTP and the VM with the bootstrap startup script:
+Create firewall rules for HTTP (ACME challenge + redirect to HTTPS) and HTTPS,
+then create the VM with the bootstrap startup script:
 
 ```bash
 gcloud compute firewall-rules describe modulego-allow-http >/dev/null 2>&1 || \
@@ -87,6 +93,13 @@ gcloud compute firewall-rules create modulego-allow-http \
   --target-tags=http-server \
   --source-ranges=0.0.0.0/0 \
   --description="Allow ModuleGo HTTP"
+
+gcloud compute firewall-rules describe modulego-allow-https >/dev/null 2>&1 || \
+gcloud compute firewall-rules create modulego-allow-https \
+  --allow=tcp:443 \
+  --target-tags=http-server \
+  --source-ranges=0.0.0.0/0 \
+  --description="Allow ModuleGo HTTPS"
 
 gcloud compute instances create "$VM_NAME" \
   --zone="$ZONE" \
@@ -123,6 +136,25 @@ export VM_IP=$(gcloud compute instances describe "$VM_NAME" \
   --zone="$ZONE" --format='value(networkInterfaces[0].accessConfigs[0].natIP)')
 echo "$VM_IP"
 ```
+
+### Point DNS at the VM
+
+Create `A` records for both hostnames at your DNS provider (Spaceship for
+`xavlee.com`) pointing to `$VM_IP`, TTL 300:
+
+- `mg.xavlee.com` (host `mg`) — ModuleGo app
+- `status.mg.xavlee.com` (host `status.mg`) — Grafana dashboard
+
+Caddy requests a Let's Encrypt certificate for each hostname and the deploy
+workflow verifies both URLs, so wait until DNS resolves before the first deploy:
+
+```bash
+dig +short mg.xavlee.com          # should print $VM_IP
+dig +short status.mg.xavlee.com   # should print $VM_IP
+```
+
+If you use different hostnames, update `deploy/gce/Caddyfile` and `SITE_URL` /
+`GRAFANA_URL` in `.github/workflows/cd.yml`.
 
 ---
 
@@ -179,28 +211,45 @@ Merge/push to `master`. The workflow will:
 
 1. Build the Docker image and push it to `ghcr.io/xavlkh/modulego` (tagged
    `latest` and `sha-...`), and capture its immutable digest.
-2. Upload `docker-compose.gce.yml` + `deploy/gce/deploy.sh` to the VM over SSH.
-3. Run `deploy.sh`, which writes the digest to `/opt/modulego/.env`, pulls the
-   image, starts `postgres` + `app`, and waits for `http://localhost/` and the
-   database-backed `/api/reviews` endpoint to return 200.
-4. Verify `http://$VM_IP/` and `http://$VM_IP/api/reviews` from the GitHub runner.
+2. Upload `docker-compose.gce.yml`, `deploy/gce/Caddyfile`,
+   `deploy/gce/deploy.sh`, and `monitoring/` to the VM over SSH.
+3. Sync app secrets (`GEMINI_API_KEY`, `GRAFANA_ADMIN_PASSWORD`) from GitHub
+   secrets into `/opt/modulego/.env` over SSH stdin.
+4. Run `deploy.sh`, which writes the digest to `/opt/modulego/.env`, sets
+   `SESSION_COOKIE_SECURE=true`, pulls the image + Caddy, starts `postgres` +
+   `app` + `caddy` + `prometheus` + `grafana` + `postgres-exporter`, and waits
+   for `https://mg.xavlee.com/`, `/api/reviews`, and
+   `https://status.mg.xavlee.com/api/health` (routed locally through Caddy).
+5. Verify `https://mg.xavlee.com/`, `/api/reviews`, and Grafana's `/api/health`
+   from the GitHub runner.
 
 You can also trigger it manually: **Actions → CD → Run workflow** on `master`.
 
-Open `http://<VM_IP>/` in your browser. On first boot the app creates the
-PostgreSQL tables (initially empty). Once the deploy job succeeds, the
-**Seed Database** workflow runs automatically to scrape RP data and populate
-modules, courses, minors, and career paths — refresh the page after it finishes.
-Until then, the module lists are empty.
+Open `https://mg.xavlee.com/` in your browser (plain `http://` redirects to
+HTTPS automatically). On first boot the app creates the PostgreSQL tables
+(initially empty). Once the deploy job succeeds, the **Seed Database** workflow
+runs automatically to scrape RP data and populate modules, courses, minors, and
+career paths — refresh the page after it finishes. Until then, the module lists
+are empty.
 
-> **HTTP only:** the VM is served over plain HTTP via its IP, so logins/reviews
-> are not encrypted in transit. For anything beyond a class demo, put HTTPS in
-> front (for example Caddy + a free `sslip.io` hostname, or Cloudflare Tunnel)
-> and set `SESSION_COOKIE_SECURE=true` in `/opt/modulego/.env`.
+Grafana is at `https://status.mg.xavlee.com/` (user `admin`, password from the
+`GRAFANA_ADMIN_PASSWORD` GitHub secret). The `modulego-overview` dashboard is
+provisioned automatically.
+
+> **HTTPS:** Caddy obtains and renews the Let's Encrypt certificates
+> automatically; certificates are stored in the `caddy_data` Docker volume. The
+> firewall must allow `tcp:80` and `tcp:443` and both DNS records must point at
+> the VM before the first deploy, or Caddy cannot complete the ACME challenges.
 
 ### Add Gemini later (optional)
 
-The startup script leaves `GEMINI_API_KEY` blank. To enable AI features:
+The startup script leaves `GEMINI_API_KEY` blank. Set the repository secret
+`GEMINI_API_KEY` (Settings → Secrets and variables → Actions, or
+`gh secret set GEMINI_API_KEY`). On every `master` deploy the CD workflow writes
+it to `/opt/modulego/.env` on the VM over SSH stdin before restarting the app.
+If the secret is unset, the VM's existing value is left unchanged.
+
+To set it manually without a deploy:
 
 ```bash
 gcloud compute ssh "$VM_NAME" --zone="$ZONE"
@@ -243,8 +292,11 @@ gcloud compute ssh "$VM_NAME" --zone="$ZONE"
 # Container status / logs (on the VM)
 cd /opt/modulego
 sudo docker compose -f docker-compose.gce.yml ps
+sudo docker compose -f docker-compose.gce.yml logs --tail=100 caddy
 sudo docker compose -f docker-compose.gce.yml logs --tail=100 app
 sudo docker compose -f docker-compose.gce.yml logs --tail=100 postgres
+sudo docker compose -f docker-compose.gce.yml logs --tail=100 grafana
+sudo docker compose -f docker-compose.gce.yml logs --tail=100 prometheus
 sudo docker compose -f docker-compose.gce.yml up -d --force-recreate app
 
 # Manual redeploy of the current latest image (on the VM)
@@ -287,6 +339,7 @@ Delete everything when you no longer need it:
 ```bash
 gcloud compute instances delete "$VM_NAME" --zone="$ZONE" --quiet
 gcloud compute firewall-rules delete modulego-allow-http --quiet
+gcloud compute firewall-rules delete modulego-allow-https --quiet
 ```
 
 ---
@@ -298,7 +351,9 @@ gcloud compute firewall-rules delete modulego-allow-http --quiet
 | `Permission denied (publickey)` from GitHub Actions | The `deploy` key metadata isn't picked up yet, `VM_HOST` is stale after a stop/start, or `VM_SSH_KEY` isn't the full private key (must include BEGIN/END lines). Test with `ssh -i ~/.ssh/modulego_deploy deploy@$VM_IP`. |
 | `sudo: a terminal is required` / password prompt | The `deploy` user was not created by GCE key provisioning; check `gcloud compute instances describe ... --format='value(metadata.items)'` and retry after a minute. If OS Login is enabled on the project, metadata SSH keys are ignored — disable OS Login or switch to IAP/OS Login in the workflow. |
 | GitHub Actions: `docker: command not found` | Startup script still installing or failed. Check `/var/log/modulego-startup.log` on the VM. |
-| `http://$VM_IP` times out | Firewall rule or tag missing: VM needs tag `http-server` and `modulego-allow-http` allowing `tcp:80`. Check `sudo docker compose -f docker-compose.gce.yml ps`. |
+| `https://mg.xavlee.com` or `https://status.mg.xavlee.com` times out | DNS `A` records must point to `$VM_IP` and firewall rules `modulego-allow-http` (`tcp:80`) and `modulego-allow-https` (`tcp:443`) must target tag `http-server`. Check `sudo docker compose -f docker-compose.gce.yml ps`. |
+| Certificate error / ACME challenge fails | DNS not pointing at the VM, or ports 80/443 blocked. Check `dig +short mg.xavlee.com`, `dig +short status.mg.xavlee.com`, and `sudo docker compose -f docker-compose.gce.yml logs --tail=100 caddy`; Caddy retries automatically once fixed. |
+| Grafana `502 Bad Gateway` or slow VM | On the 1 GB VM Grafana/Prometheus share memory with the app and use swap. Check `sudo docker compose -f docker-compose.gce.yml ps` and `logs grafana`; free memory with `free -h`. Grafana password comes from the `GRAFANA_ADMIN_PASSWORD` secret synced on deploy. |
 | `unauthorized`/`denied` pulling GHCR image | GHCR package is private. Make it public in GitHub package settings. |
 | App container restarts / exits | Check logs: `sudo docker compose -f docker-compose.gce.yml logs --tail=100 app`. Common causes: missing `.env`, `DATABASE_URL` auth failure (password mismatch with existing volume), or OOM (check `free -h` shows swap). |
 | First boot times out but later works | Shared-core VM took longer than 60s to start; check logs then re-run deploy. |
@@ -307,6 +362,6 @@ gcloud compute firewall-rules delete modulego-allow-http --quiet
 | `psql: FATAL: password authentication failed` | `/opt/modulego/.env` password was changed after the `pgdata` volume was initialized. Restore the old password in `.env` or reset the volume (`docker compose down -v`, destroys data). |
 | Egress charges appear | More than 1 GB/month left the VM. Check Cloud Billing reports; reduce scraping/traffic or move to a paid tier. |
 
-Local development with Prometheus + Grafana still uses
-`docker-compose.yml` and is not deployed to the VM (the monitoring stack would
-not fit comfortably in 1 GB RAM).
+Local development with Prometheus + Grafana uses `docker-compose.yml`. The GCE
+stack runs a trimmed version (7-day Prometheus retention) that fits the 1 GB VM
+by relying on the 2 GB swap; don't add more heavy services on the same VM.

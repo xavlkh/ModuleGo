@@ -5,12 +5,16 @@ set -euo pipefail
 
 APP_DIR=/opt/modulego
 COMPOSE_FILE="$APP_DIR/docker-compose.gce.yml"
+CADDYFILE="$APP_DIR/Caddyfile"
+MONITORING_DIR="$APP_DIR/monitoring"
 IMAGE="${1:-ghcr.io/xavlkh/modulego:latest}"
 COMMIT="${2:-}"
 
 cd "$APP_DIR"
 [ -f .env ] || { echo "Missing $APP_DIR/.env (run deploy/gce/startup.sh first)"; exit 1; }
 [ -f "$COMPOSE_FILE" ] || { echo "Missing $COMPOSE_FILE"; exit 1; }
+[ -f "$CADDYFILE" ] || { echo "Missing $CADDYFILE"; exit 1; }
+[ -d "$MONITORING_DIR" ] || { echo "Missing $MONITORING_DIR"; exit 1; }
 
 set_env() {
   local key="$1" value="$2"
@@ -24,21 +28,24 @@ set_env() {
 # Persist so a VM reboot brings back the exact same image.
 set_env GHCR_IMAGE "$IMAGE"
 set_env COMMIT_HASH "$COMMIT"
+set_env SESSION_COOKIE_SECURE true
 chmod 600 .env
 
 echo "Pulling $IMAGE"
-docker compose -f "$COMPOSE_FILE" pull app
+docker compose -f "$COMPOSE_FILE" pull app caddy
 
 echo "Starting containers"
 docker compose -f "$COMPOSE_FILE" up -d --remove-orphans
 
-echo "Waiting for app health check..."
-for attempt in $(seq 1 40); do
-  # /api/reviews is backed by PostgreSQL, so this catches a missing/broken schema
-  # as well as a dead web process.
-  if curl -fsS --max-time 5 http://localhost/ > /dev/null \
-    && curl -fsS --max-time 5 http://localhost/api/reviews > /dev/null; then
-    echo "ModuleGo is healthy."
+echo "Waiting for app and Grafana health checks..."
+for attempt in $(seq 1 60); do
+  # Route to local Caddy and validate the public certificate/hostnames; --resolve
+  # avoids relying on hairpin NAT. /api/reviews is backed by PostgreSQL, so this
+  # catches a missing/broken schema as well as a dead web process.
+  if curl -fsS --max-time 5 --resolve mg.xavlee.com:443:127.0.0.1 https://mg.xavlee.com/ > /dev/null \
+    && curl -fsS --max-time 5 --resolve mg.xavlee.com:443:127.0.0.1 https://mg.xavlee.com/api/reviews > /dev/null \
+    && curl -fsS --max-time 5 --resolve status.mg.xavlee.com:443:127.0.0.1 https://status.mg.xavlee.com/api/health > /dev/null; then
+    echo "ModuleGo and Grafana are healthy."
     docker compose -f "$COMPOSE_FILE" ps
     exit 0
   fi
@@ -46,6 +53,9 @@ for attempt in $(seq 1 40); do
 done
 
 echo "App did not become healthy in time. Recent logs:"
+docker compose -f "$COMPOSE_FILE" logs --tail=60 caddy || true
 docker compose -f "$COMPOSE_FILE" logs --tail=80 app || true
 docker compose -f "$COMPOSE_FILE" logs --tail=40 postgres || true
+docker compose -f "$COMPOSE_FILE" logs --tail=60 grafana || true
+docker compose -f "$COMPOSE_FILE" logs --tail=40 prometheus || true
 exit 1

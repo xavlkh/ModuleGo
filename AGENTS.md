@@ -51,7 +51,7 @@ docs/                               spec, implementation plan, GCP deployment gu
 Dockerfile                          Lean runtime image (no scraper stage)
 docker-compose.yml                  Local stack: PostgreSQL + Flask + nginx + monitoring
 docker-compose.gce.yml              Production stack for the always-free GCE e2-micro VM
-deploy/gce/                         GCE startup.sh, deploy.sh, seed.sh
+deploy/gce/                         GCE startup.sh, deploy.sh, seed.sh, Caddyfile
 ansible/                            Legacy EC2/Ansible deployment (unused — GCP is the deploy target)
 .github/workflows/cd.yml            Build → GHCR → SSH deploy to GCE VM (master only)
 .github/workflows/seed.yml          Scrape → upload JSON to GCE VM → seed_db.py
@@ -124,18 +124,25 @@ SESSION_COOKIE_SECURE=true            # set in production (HTTPS); defaults to f
 ## Deployment
 Production is a single **Google Compute Engine `e2-micro` VM** in an Always Free
 US region (`us-central1`, `us-east1`, or `us-west1`), running
-`docker-compose.gce.yml` (PostgreSQL 16 + app). GitHub Actions builds the image,
-pushes it to GHCR, and deploys the digest over SSH to `/opt/modulego` on the VM.
+`docker-compose.gce.yml` (Caddy HTTPS + PostgreSQL 16 + app + Prometheus/Grafana)
+at `https://mg.xavlee.com` (Grafana: `https://status.mg.xavlee.com`). GitHub
+Actions builds the image, pushes it to GHCR, and deploys the digest over SSH to
+`/opt/modulego` on the VM.
 One-time setup and troubleshooting: `docs/gcp-deployment.md`.
 
 - `master` → build + deploy to the VM; `dev` → build image only
 - `seed.yml` runs after a successful `master` CD deploy, weekly, and manually;
   it scrapes on the runner, uploads JSON to the VM, and runs `seed_db.py`
-- GCP credentials are not used in CI; GitHub secrets are `VM_HOST` and `VM_SSH_KEY`
+- GCP credentials are not used in CI; GitHub secrets are `VM_HOST`, `VM_SSH_KEY`,
+  `SONAR_TOKEN`, and `GEMINI_API_KEY` / `GRAFANA_ADMIN_PASSWORD` (synced to the
+  VM's `.env` on master deploys)
 - The VM startup script (`deploy/gce/startup.sh`) installs Docker, adds 2 GB swap,
   and generates `/opt/modulego/.env` (strong random secrets, `WEB_CONCURRENCY=1`)
-- `SESSION_COOKIE_SECURE=false` on the VM because it serves plain HTTP via its IP
-- `docker-compose.yml` (nginx, Prometheus, Grafana) is local-only and is not deployed
+- Caddy (`deploy/gce/Caddyfile`) terminates HTTPS for `mg.xavlee.com` (app) and
+  `status.mg.xavlee.com` (Grafana) with automatic Let's Encrypt certificates;
+  `deploy.sh` sets `SESSION_COOKIE_SECURE=true`
+- `docker-compose.yml` (nginx + monitoring) is for local dev; the GCE stack runs
+  a trimmed Prometheus/Grafana setup (7-day retention) on the 1 GB VM + 2 GB swap
 - PostgreSQL tables (`users`, `rp_*`, `reviews`, `review_votes`, `bookmarks`) are
   created by `_init_pg_db()` in `app/__init__.py` on first boot
 
