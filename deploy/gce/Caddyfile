@@ -1,11 +1,12 @@
-# Production reverse proxy on the GCE VM: Caddy obtains and renews the
-# Let's Encrypt certificates automatically and proxies HTTPS to the containers.
-mg.xavlee.com {
+# Production reverse proxy on the GCE VM. Hostnames come from APP_SITE and
+# GRAFANA_SITE (set from the SITE_URL / GRAFANA_URL GitHub variables); Caddy
+# gets Let's Encrypt certificates automatically for hostname addresses.
+{$APP_SITE:mg.xavlee.com} {
 	encode zstd gzip
 	reverse_proxy app:5000
 }
 
-status.mg.xavlee.com {
+{$GRAFANA_SITE:status.mg.xavlee.com} {
 	encode zstd gzip
 	reverse_proxy grafana:3000
 }

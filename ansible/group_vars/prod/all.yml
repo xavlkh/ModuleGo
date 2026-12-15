@@ -1,8 +1,0 @@
----
-# Production environment config
-app_name: modulego-prod
-app_port: 80
-ghcr_image: ghcr.io/xavlkh/modulego:latest
-
-# PostgreSQL DB name (non-sensitive)
-postgres_db: modulego

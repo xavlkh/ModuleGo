@@ -97,7 +97,7 @@ services:
       GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in /opt/modulego/.env}"
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_AUTH_ANONYMOUS_ENABLED: "false"
-      GF_SERVER_ROOT_URL: "https://status.mg.xavlee.com"
+      GF_SERVER_ROOT_URL: "${GRAFANA_URL:-https://status.mg.xavlee.com}"
     volumes:
       - grafana-data:/var/lib/grafana
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
@@ -118,9 +118,14 @@ services:
     depends_on:
       - app
       - grafana
+    environment:
+      APP_SITE: ${APP_SITE:-mg.xavlee.com}
+      GRAFANA_SITE: ${GRAFANA_SITE:-status.mg.xavlee.com}
     ports:
       - "80:80"
       - "443:443"
+      # Used by GRAFANA_SITE=http://<VM_IP>:3000 in domainless setups.
+      - "3000:3000"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

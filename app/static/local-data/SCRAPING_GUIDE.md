@@ -37,7 +37,7 @@ All output is written to `data/` (gitignored).
 | `rp_career_paths.json` | Career paths with matched modules and keywords |
 | `tokens.json` | Auth tokens (auto-generated, session-based) |
 
-CSV equivalents are generated alongside each JSON file for manual inspection only — no code consumes them.
+CSV equivalents are generated alongside each JSON file for manual inspection only - no code consumes them.
 
 ## Module Schema
 
@@ -62,8 +62,8 @@ CSV equivalents are generated alongside each JSON file for manual inspection onl
 
 ## Notes
 
-- Tokens expire per session — re-extract if step 2 returns 403
-- API returns double-encoded UTF-8 (mojibake) — fixed automatically in step 2
+- Tokens expire per session - re-extract if step 2 returns 403
+- API returns double-encoded UTF-8 (mojibake) - fixed automatically in step 2
 - When the same module code appears under multiple schools, `should_keep()` picks the one matching the prefix's owning school
 - G/P prefix modules are always assigned to "General" school regardless of API response
 - "School of Technology for the Arts" is normalized to "School of Technology for Arts, Media and Design"

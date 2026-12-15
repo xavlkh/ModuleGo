@@ -11,7 +11,7 @@ IMAGE="${1:-ghcr.io/xavlkh/modulego:latest}"
 COMMIT="${2:-}"
 
 cd "$APP_DIR"
-[ -f .env ] || { echo "Missing $APP_DIR/.env (run deploy/gce/startup.sh first)"; exit 1; }
+[ -f .env ] || { echo "Missing $APP_DIR/.env (run ansible/provision.yml first)"; exit 1; }
 [ -f "$COMPOSE_FILE" ] || { echo "Missing $COMPOSE_FILE"; exit 1; }
 [ -f "$CADDYFILE" ] || { echo "Missing $CADDYFILE"; exit 1; }
 [ -d "$MONITORING_DIR" ] || { echo "Missing $MONITORING_DIR"; exit 1; }
@@ -25,11 +25,20 @@ set_env() {
   fi
 }
 
+get_env() {
+  local key="$1" default="$2"
+  local value
+  value=$(grep -m1 "^${key}=" .env | cut -d= -f2- || true)
+  printf '%s' "${value:-$default}"
+}
+
 # Persist so a VM reboot brings back the exact same image.
 set_env GHCR_IMAGE "$IMAGE"
 set_env COMMIT_HASH "$COMMIT"
-set_env SESSION_COOKIE_SECURE true
 chmod 600 .env
+
+SITE_URL=$(get_env SITE_URL "https://mg.xavlee.com")
+GRAFANA_URL=$(get_env GRAFANA_URL "https://status.mg.xavlee.com")
 
 echo "Pulling $IMAGE"
 docker compose -f "$COMPOSE_FILE" pull app caddy
@@ -40,13 +49,26 @@ docker compose -f "$COMPOSE_FILE" up -d --remove-orphans
 # Route to local Caddy and validate the public certificate/hostnames; --resolve
 # avoids relying on hairpin NAT. /api/reviews is backed by PostgreSQL, so this
 # catches a missing/broken schema as well as a dead web process.
+check_url() {
+  local base="${1%/}" path="$2"
+  local scheme="${base%%://*}"
+  local authority="${base#*://}"
+  authority="${authority%%/*}"
+  local host="${authority%%:*}"
+  local port="${authority#"$host"}"
+  port="${port#:}"
+  if [ -z "$port" ]; then
+    if [ "$scheme" = "https" ]; then port=443; else port=80; fi
+  fi
+  curl -fsS --max-time 5 --resolve "${host}:${port}:127.0.0.1" "${base}${path}" > /dev/null
+}
+
 check_app() {
-  curl -fsS --max-time 5 --resolve mg.xavlee.com:443:127.0.0.1 https://mg.xavlee.com/ > /dev/null \
-    && curl -fsS --max-time 5 --resolve mg.xavlee.com:443:127.0.0.1 https://mg.xavlee.com/api/reviews > /dev/null
+  check_url "$SITE_URL" "/" && check_url "$SITE_URL" "/api/reviews"
 }
 
 check_grafana() {
-  curl -fsS --max-time 5 --resolve status.mg.xavlee.com:443:127.0.0.1 https://status.mg.xavlee.com/api/health > /dev/null
+  check_url "$GRAFANA_URL" "/api/health"
 }
 
 wait_healthy() {

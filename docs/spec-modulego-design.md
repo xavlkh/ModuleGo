@@ -120,9 +120,9 @@ ModuleGo is a responsive web application that allows Republic Polytechnic studen
 - **CON-G02**: All heuristics must use length, position, or data-driven checks
 - **CON-G03**: Punctuation stripped from tokens before matching against module data
 - **CON-G04**: Exact module code matches ranked above text matches
-- **GUD-G01**: Everything on the `gobot_chat` function in `app.py` — no new files
-- **GUD-G02**: Handler order must be intentional — most specific first, fallback last
-- **GUD-G03**: Each handler returns early — no else chains, no flags
+- **GUD-G01**: Everything on the `gobot_chat` function in `app.py` - no new files
+- **GUD-G02**: Handler order must be intentional - most specific first, fallback last
+- **GUD-G03**: Each handler returns early - no else chains, no flags
 
 ### Bookmark & Share Requirements
 
@@ -152,9 +152,9 @@ ModuleGo is a responsive web application that allows Republic Polytechnic studen
 - **GUD-005**: Clean, functional UI with glassmorphism effects on navbar only; cards and surfaces go solid
 - **GUD-006**: Use Inter font family for body, Outfit font family for display headings
 - **GUD-007**: Clean minimal hero sections matching SaaS landing page patterns
-- **GUD-008**: Solid cards with `shadow-sm`, hover elevates to `shadow-xl` — no backdrop-blur on cards
+- **GUD-008**: Solid cards with `shadow-sm`, hover elevates to `shadow-xl` - no backdrop-blur on cards
 - **GUD-009**: Smooth transitions using `transition-all duration-300 ease-out` pattern
-- **GUD-010**: Dark mode with `darkMode: 'class'` strategy — three modes: Light, Dark, System (follows OS preference)
+- **GUD-010**: Dark mode with `darkMode: 'class'` strategy - three modes: Light, Dark, System (follows OS preference)
 - **GUD-011**: FOUC prevention via inline script in `<head>` that applies theme before body renders
 
 ## 4. Interfaces & Data Contracts
@@ -492,7 +492,7 @@ app/static/js/share.js (Share functionality)
 1. **Tailwind CSS (v3 CDN)**: Utility-first approach enables rapid prototyping, consistent design tokens via CSS custom properties, and zero build step with CDN usage
 2. **Glassmorphism design system**: Modern, visually impressive aesthetic with translucent backgrounds, backdrop-blur, and subtle borders for depth (navbar only; cards go solid)
 3. **Custom modal implementation**: Replaced Bootstrap Modal with vanilla JS modal to eliminate Bootstrap JS dependency while maintaining full control over modal behavior
-4. **Inter + Outfit font family**: Inter for body text, Outfit for display headings — clean, modern sans-serif optimized for screen readability
+4. **Inter + Outfit font family**: Inter for body text, Outfit for display headings - clean, modern sans-serif optimized for screen readability
 5. **Emerald color palette**: RP brand green as single accent color, restrained to CTAs + active states
 6. **Client-side filtering**: No server needed for search, instant feedback, works offline
 7. **PostgreSQL for modules and reviews**: Self-hosted PostgreSQL via Docker Compose, no third-party managed service dependency
@@ -505,7 +505,7 @@ app/static/js/share.js (Share functionality)
 **Trade-offs:**
 - Client-side filtering requires loading entire dataset upfront
 - Guest reviews without authentication are identified by signed cookies (limited to one browser)
-- PostgreSQL runs inside Docker Compose — requires Docker for production
+- PostgreSQL runs inside Docker Compose - requires Docker for production
 - Tailwind CDN adds runtime CSS generation (acceptable for student project scale)
 
 ## 8. Dependencies & External Integrations
@@ -514,8 +514,8 @@ app/static/js/share.js (Share functionality)
 - **DAT-001**: PostgreSQL `rp_modules` table - Module dataset
 - **DAT-002**: PostgreSQL `rp_courses` table - Diploma/course data scraped from RP website
 - **DAT-003**: PostgreSQL `rp_minors` table - Minor programme data scraped from RP website
-- **DAT-004**: Gemini API — On-demand module comparison generation and GoBot chatbot responses
-- **DAT-005**: Career path data (PostgreSQL or local JSON) — Module-to-career matching for GoBot
+- **DAT-004**: Gemini API - On-demand module comparison generation and GoBot chatbot responses
+- **DAT-005**: Career path data (PostgreSQL or local JSON) - Module-to-career matching for GoBot
 
 ### External Links
 - **EXT-001**: RP Module Pages - Links to official module information

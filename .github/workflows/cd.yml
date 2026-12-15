@@ -15,8 +15,6 @@ concurrency:
 
 env:
   REGISTRY: ghcr.io
-  SITE_URL: https://mg.xavlee.com
-  GRAFANA_URL: https://status.mg.xavlee.com
 
 jobs:
   build:
@@ -90,6 +88,9 @@ jobs:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+    env:
+      SITE_URL: ${{ vars.SITE_URL || 'https://mg.xavlee.com' }}
+      GRAFANA_URL: ${{ vars.GRAFANA_URL || 'https://status.mg.xavlee.com' }}
 
     steps:
       - name: Checkout
@@ -145,6 +146,43 @@ jobs:
           sync_secret GEMINI_API_KEY "$GEMINI_API_KEY"
           sync_secret GRAFANA_ADMIN_PASSWORD "$GRAFANA_ADMIN_PASSWORD"
 
+      - name: Sync public URLs to VM
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ vars.VM_USER || 'deploy' }}
+        run: |
+          sync_env() {
+            local key="$1" value="$2"
+            printf '%s=%s\n' "$key" "$value" | \
+              ssh -i ~/.ssh/modulego_deploy -o StrictHostKeyChecking=yes "${VM_USER}@${VM_HOST}" \
+                "sudo sed -i '/^${key}=/d' /opt/modulego/.env \
+                 && sudo tee -a /opt/modulego/.env >/dev/null \
+                 && sudo chmod 600 /opt/modulego/.env"
+          }
+          # Caddy serves plain HTTP for http:// URLs and automatic HTTPS for https:// URLs.
+          site_address() {
+            local url="${1%/}"
+            local scheme="${url%%://*}"
+            local authority="${url#*://}"
+            authority="${authority%%/*}"
+            if [ "$scheme" = "https" ]; then
+              printf '%s' "$authority"
+            else
+              printf 'http://%s' "$authority"
+            fi
+          }
+          site_url="${SITE_URL%/}"
+          grafana_url="${GRAFANA_URL%/}"
+          sync_env SITE_URL "$site_url"
+          sync_env GRAFANA_URL "$grafana_url"
+          sync_env APP_SITE "$(site_address "$site_url")"
+          sync_env GRAFANA_SITE "$(site_address "$grafana_url")"
+          case "$site_url" in
+            https://*) secure=true ;;
+            *) secure=false ;;
+          esac
+          sync_env SESSION_COOKIE_SECURE "$secure"
+
       - name: Deploy over SSH
         env:
           VM_HOST: ${{ secrets.VM_HOST }}
@@ -163,6 +201,8 @@ jobs:
 
       - name: Verify public URL
         run: |
+          SITE_URL="${SITE_URL%/}"
+          GRAFANA_URL="${GRAFANA_URL%/}"
           for attempt in 1 2 3 4 5; do
             if curl -fsS --max-time 10 "${SITE_URL}/" > /dev/null \
               && curl -fsS --max-time 10 "${SITE_URL}/api/reviews" > /dev/null \
