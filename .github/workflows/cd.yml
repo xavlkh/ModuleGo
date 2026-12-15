@@ -15,6 +15,8 @@ concurrency:
 
 env:
   REGISTRY: ghcr.io
+  SITE_URL: https://mg.xavlee.com
+  GRAFANA_URL: https://status.mg.xavlee.com
 
 jobs:
   build:
@@ -109,15 +111,39 @@ jobs:
           chmod 600 ~/.ssh/modulego_deploy
           ssh-keyscan -H "$VM_HOST" >> ~/.ssh/known_hosts
 
-      - name: Upload compose file and deploy script
+      - name: Upload compose file, Caddyfile, monitoring configs, and deploy script
         env:
           VM_HOST: ${{ secrets.VM_HOST }}
           VM_USER: ${{ vars.VM_USER || 'deploy' }}
         run: |
           SSH="ssh -i ~/.ssh/modulego_deploy -o StrictHostKeyChecking=yes ${VM_USER}@${VM_HOST}"
           SCP="scp -i ~/.ssh/modulego_deploy -o StrictHostKeyChecking=yes"
-          $SSH "sudo mkdir -p /opt/modulego"
-          $SCP docker-compose.gce.yml deploy/gce/deploy.sh "${VM_USER}@${VM_HOST}:/tmp/"
+          $SSH "sudo mkdir -p /opt/modulego && rm -rf /tmp/monitoring"
+          $SCP docker-compose.gce.yml deploy/gce/Caddyfile deploy/gce/deploy.sh "${VM_USER}@${VM_HOST}:/tmp/"
+          $SCP -r monitoring "${VM_USER}@${VM_HOST}:/tmp/"
+
+      - name: Sync app secrets to VM
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ vars.VM_USER || 'deploy' }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+        run: |
+          sync_secret() {
+            local key="$1" value="$2"
+            if [ -z "$value" ]; then
+              echo "$key secret not set; leaving the VM value unchanged."
+              return 0
+            fi
+            # Send the value over stdin so it never appears in logs or command lines.
+            printf '%s=%s\n' "$key" "$value" | \
+              ssh -i ~/.ssh/modulego_deploy -o StrictHostKeyChecking=yes "${VM_USER}@${VM_HOST}" \
+                "sudo sed -i '/^${key}=/d' /opt/modulego/.env \
+                 && sudo tee -a /opt/modulego/.env >/dev/null \
+                 && sudo chmod 600 /opt/modulego/.env"
+          }
+          sync_secret GEMINI_API_KEY "$GEMINI_API_KEY"
+          sync_secret GRAFANA_ADMIN_PASSWORD "$GRAFANA_ADMIN_PASSWORD"
 
       - name: Deploy over SSH
         env:
@@ -128,22 +154,24 @@ jobs:
         run: |
           ssh -i ~/.ssh/modulego_deploy -o StrictHostKeyChecking=yes "${VM_USER}@${VM_HOST}" \
             "sudo install -m 644 /tmp/docker-compose.gce.yml /opt/modulego/docker-compose.gce.yml \
+             && sudo install -m 644 /tmp/Caddyfile /opt/modulego/Caddyfile \
              && sudo install -m 755 /tmp/deploy.sh /opt/modulego/deploy.sh \
+             && sudo rm -rf /opt/modulego/monitoring \
+             && sudo cp -r /tmp/monitoring /opt/modulego/monitoring \
              && sudo /opt/modulego/deploy.sh '${IMAGE}' '${COMMIT_SHA}' \
-             && rm -f /tmp/docker-compose.gce.yml /tmp/deploy.sh"
+             && rm -rf /tmp/docker-compose.gce.yml /tmp/Caddyfile /tmp/deploy.sh /tmp/monitoring"
 
       - name: Verify public URL
-        env:
-          VM_HOST: ${{ secrets.VM_HOST }}
         run: |
           for attempt in 1 2 3 4 5; do
-            if curl -fsS --max-time 10 "http://${VM_HOST}/" > /dev/null \
-              && curl -fsS --max-time 10 "http://${VM_HOST}/api/reviews" > /dev/null; then
-              echo "ModuleGo is live at http://${VM_HOST}/"
+            if curl -fsS --max-time 10 "${SITE_URL}/" > /dev/null \
+              && curl -fsS --max-time 10 "${SITE_URL}/api/reviews" > /dev/null \
+              && curl -fsS --max-time 10 "${GRAFANA_URL}/api/health" > /dev/null; then
+              echo "ModuleGo is live at ${SITE_URL}/ (Grafana: ${GRAFANA_URL}/)"
               exit 0
             fi
             echo "Attempt $attempt failed, retrying..."
             sleep 5
           done
-          echo "App failed to respond or database-backed /api/reviews failed"
+          echo "App failed to respond, database-backed /api/reviews failed, or Grafana health check failed"
           exit 1

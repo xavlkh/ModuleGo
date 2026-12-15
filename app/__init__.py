@@ -12,6 +12,7 @@ from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from flask_login import LoginManager
 from flask_wtf.csrf import CSRFProtect
+from werkzeug.middleware.proxy_fix import ProxyFix
 
 from app.db import init_db, use_postgres, use_sqlite_reviews
 
@@ -39,6 +40,8 @@ def create_app():
     app = Flask(__name__,
                 static_folder='static',
                 template_folder='templates')
+    # Caddy terminates TLS in production and forwards X-Forwarded-* headers.
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
 
     secret_key = os.environ.get('FLASK_SECRET_KEY', '')
     if not secret_key:

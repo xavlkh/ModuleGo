@@ -191,15 +191,21 @@ docker compose up -d --build
 
 Open Grafana at `http://127.0.0.1:3000` and Prometheus targets at `http://127.0.0.1:9090/targets`. Both ports bind only to the local machine.
 
+In production, the same monitoring stack runs on the GCE VM with 7-day Prometheus retention and is served over HTTPS by Caddy at **https://status.mg.xavlee.com/**.
+
 ---
 
 ## 🚢 Deploying to Google Cloud
 
 ModuleGo runs on a single **Google Compute Engine `e2-micro` VM** (GCP Always
-Free tier) with PostgreSQL 16 in Docker, built and deployed by GitHub Actions.
+Free tier) with PostgreSQL 16, Caddy (automatic HTTPS), and Prometheus + Grafana
+monitoring in Docker, built and deployed by GitHub Actions:
+
+- App: **https://mg.xavlee.com/**
+- Grafana dashboard: **https://status.mg.xavlee.com/** (password from the `GRAFANA_ADMIN_PASSWORD` GitHub secret)
 
 ```
-Push to master → build image → GHCR → SSH deploy → GCE e2-micro (app + postgres)
+Push to master → build image → GHCR → SSH deploy → GCE e2-micro (Caddy + app + postgres + monitoring)
 Push to dev    → build image only
 ```
 
@@ -233,7 +239,7 @@ ModuleGo/
 │   └── static/             CSS, JS, and scraped data
 ├── tests/                  Test suite
 ├── ansible/                Legacy EC2 deployment (kept for reference, unused)
-├── deploy/gce/             GCE startup, deploy, and seed scripts
+├── deploy/gce/             GCE startup, deploy, seed scripts, and Caddyfile
 ├── docker-compose.yml      Local Docker stack (app + postgres + nginx + monitoring)
 ├── docker-compose.gce.yml  Production stack for the GCE e2-micro VM
 ├── Dockerfile              Production image

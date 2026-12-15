@@ -29,17 +29,15 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    # Served directly (no nginx) to save RAM and preserve the real client IP
-    # for Flask-Limiter; nginx in docker-compose.yml is local-only.
-    ports:
-      - "80:5000"
+    # Only reachable on the Compose network; Caddy publishes 80/443.
+    expose:
+      - "5000"
     environment:
       DATABASE_URL: "postgresql://${POSTGRES_USER:-modulego}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in /opt/modulego/.env}@postgres:5432/${POSTGRES_DB:-modulego}"
       FLASK_SECRET_KEY: "${FLASK_SECRET_KEY:?Set FLASK_SECRET_KEY in /opt/modulego/.env}"
       GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
-      # Plain HTTP via VM IP by default; set SESSION_COOKIE_SECURE=true in .env
-      # once HTTPS is in front.
-      SESSION_COOKIE_SECURE: "${SESSION_COOKIE_SECURE:-false}"
+      # HTTPS is terminated by Caddy in front of the app.
+      SESSION_COOKIE_SECURE: "${SESSION_COOKIE_SECURE:-true}"
       WEB_CONCURRENCY: ${WEB_CONCURRENCY:-1}
       COMMIT_HASH: "${COMMIT_HASH:-}"
     healthcheck:
@@ -55,5 +53,87 @@ services:
         max-size: "10m"
         max-file: "3"
 
+  postgres-exporter:
+    image: quay.io/prometheuscommunity/postgres-exporter:latest
+    restart: unless-stopped
+    environment:
+      DATA_SOURCE_URI: postgres:5432/${POSTGRES_DB:-modulego}?sslmode=disable
+      DATA_SOURCE_USER: ${POSTGRES_USER:-modulego}
+      DATA_SOURCE_PASS: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in /opt/modulego/.env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  prometheus:
+    image: prom/prometheus:latest
+    restart: unless-stopped
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      # Shorter retention than the local stack to save disk/IO on the e2-micro.
+      - --storage.tsdb.retention.time=7d
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    depends_on:
+      - app
+      - postgres-exporter
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  grafana:
+    image: grafana/grafana:latest
+    restart: unless-stopped
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:?Set GRAFANA_ADMIN_PASSWORD in /opt/modulego/.env}"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_SERVER_ROOT_URL: "https://status.mg.xavlee.com"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    depends_on:
+      - prometheus
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  # Terminates HTTPS with automatic Let's Encrypt certificates and proxies
+  # to the app / Grafana over the Compose network.
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - app
+      - grafana
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
 volumes:
   pgdata:
+  caddy_data:
+  caddy_config:
+  prometheus-data:
+  grafana-data:
