@@ -41,7 +41,7 @@ Implementation plan for ModuleGo, a responsive module search application for Rep
 - **REQ-B05**: Preserve all existing functionality during UI redesign
 - **REQ-B06**: Glassmorphism retained ONLY for navbar header; all other surfaces go solid
 - **REQ-B07**: Add `Outfit` (Google Fonts) for display headings; keep `Inter` for body
-- **REQ-B08**: Remove accent teal — single accent (emerald) only
+- **REQ-B08**: Remove accent teal - single accent (emerald) only
 - **CON-001**: Use only Vanilla JavaScript (no frameworks)
 - **CON-002**: Use Tailwind CSS for styling (via CDN) with glassmorphism design tokens
 - **CON-003**: Use HTML5 semantic elements
@@ -69,9 +69,9 @@ Implementation plan for ModuleGo, a responsive module search application for Rep
 - **CON-G02**: All heuristics must use length, position, or data-driven checks
 - **CON-G03**: Punctuation stripped from tokens before matching against module data
 - **CON-G04**: Exact module code matches ranked above text matches
-- **GUD-G01**: Everything on the `gobot_chat` function in `app.py` — no new files
-- **GUD-G02**: Handler order must be intentional — most specific first, fallback last
-- **GUD-G03**: Each handler returns early — no else chains, no flags
+- **GUD-G01**: Everything on the `gobot_chat` function in `app.py` - no new files
+- **GUD-G02**: Handler order must be intentional - most specific first, fallback last
+- **GUD-G03**: Each handler returns early - no else chains, no flags
 - **PAT-G01**: Match the existing early-return pattern used throughout `app.py`
 - **REQ-BS01**: Users can bookmark/favorite modules (server-side for accounts, localStorage for guests)
 - **REQ-BS02**: Bookmarked modules are highlighted in search results
@@ -89,8 +89,8 @@ Implementation plan for ModuleGo, a responsive module search application for Rep
 - **REQ-TR04**: Must support three modes: light, dark, system
 - **CON-TR01**: Tailwind `darkMode: 'class'` must remain the dark mode strategy
 - **CON-TR02**: Server-side Jinja reads `request.cookies.get('theme')` to set initial `dark` class on `<html>`
-- **CON-TR03**: All dynamic HTML (JS-injected) must include `dark:` Tailwind variants — unaffected
-- **GUD-TR01**: Follow the "lean code" principle — remove unnecessary abstractions
+- **CON-TR03**: All dynamic HTML (JS-injected) must include `dark:` Tailwind variants - unaffected
+- **GUD-TR01**: Follow the "lean code" principle - remove unnecessary abstractions
 - **PAT-TR01**: YouTube pattern: toggle -> persist -> reload. No live DOM updates for theme changes.
 
 ## 2. Implementation Steps
@@ -449,11 +449,11 @@ Acceptance checks:
 
 ### Implementation Phase 16: Diploma Data Scraping (superseded by Phase 26)
 
-- GOAL-016: ~~Create live scraper for RP diploma pages~~ — Replaced by automated pipeline in Phase 26.3
+- GOAL-016: ~~Create live scraper for RP diploma pages~~ - Replaced by automated pipeline in Phase 26.3
 
 | Task | Description | Completed | Date |
 |------|-------------|-----------|------|
-| TASK-128 | Create `app/static/local-data/scripts/step3_scrape_diplomas.py` — scrapes listing page for diploma links + metadata | ✅ | 2026-07-19 |
+| TASK-128 | Create `app/static/local-data/scripts/step3_scrape_diplomas.py` - scrapes listing page for diploma links + metadata | ✅ | 2026-07-19 |
 | TASK-129 | Implement detail page extraction of curriculum modules by category (general, discipline, elective) | ✅ | 2026-07-19 |
 | TASK-130 | Handle conditional paths: split into separate diploma entries with suffixed codes (e.g. R57-BUS, R57-HOS) | ✅ | 2026-07-19 |
 | TASK-131 | Output `rp_courses.json` (nested JSON) and `rp_courses.csv` (flat CSV) | ✅ | 2026-07-19 |
@@ -466,8 +466,8 @@ Acceptance checks:
 | Task | Description | Completed | Date |
 |------|-------------|-----------|------|
 | TASK-133 | In `app/templates/base.html`: add Google Fonts `<link>` for `Outfit` (weights 600-800) alongside Inter | | |
-| TASK-134 | In `app/templates/base.html`: update `tailwind.config` — change `fontFamily.display` to `['Outfit', ...]`, add `fontFamily.body` as `['Inter', ...]`. Replace `surface` scale with `zinc` references. Remove `accent` color scale entirely | | |
-| TASK-135 | In `app/static/css/app.css`: update `:root` block — add `--font-display: "Outfit"`, `--font-body: "Inter"`. Remove accent-300/400/500 tokens. Update `--color-primary-*` to slightly desaturated values (reduce chroma from 0.2 to 0.16 on primary-500) | | |
+| TASK-134 | In `app/templates/base.html`: update `tailwind.config` - change `fontFamily.display` to `['Outfit', ...]`, add `fontFamily.body` as `['Inter', ...]`. Replace `surface` scale with `zinc` references. Remove `accent` color scale entirely | | |
+| TASK-135 | In `app/static/css/app.css`: update `:root` block - add `--font-display: "Outfit"`, `--font-body: "Inter"`. Remove accent-300/400/500 tokens. Update `--color-primary-*` to slightly desaturated values (reduce chroma from 0.2 to 0.16 on primary-500) | | |
 | TASK-136 | In `app/static/css/app.css`: update body `font-family` to `var(--font-body)`. Add utility class `.font-display` mapping to `var(--font-display)` | | |
 
 ### Implementation Phase 18: Surface & Color System
@@ -478,11 +478,11 @@ Acceptance checks:
 |------|-------------|-----------|------|
 | TASK-137 | In `app/templates/base.html`: change body classes from `bg-slate-50 dark:bg-slate-950` to `bg-zinc-50 dark:bg-zinc-950` | | |
 | TASK-138 | In `app/static/css/app.css`: replace custom `--dark-*` vars with zinc-based values: `--dark-bg: oklch(0.14 0.008 260)`, `--dark-bg-elevated: oklch(0.17 0.008 260)`, `--dark-border: oklch(0.23 0.006 260)`, `--dark-border-subtle: oklch(0.26 0.006 260)`, `--dark-text: oklch(0.92 0.005 260)`, `--dark-text-muted: oklch(0.6 0.005 260)` | | |
-| TASK-139 | In `app/static/css/app.css`: rewrite `.glass-card` to solid surface — `background: white`, `border: 1px solid oklch(0.92 0.005 260)`, remove `backdrop-filter`. Dark variant: `background: var(--dark-bg-elevated)`, `border-color: var(--dark-border)` | | |
+| TASK-139 | In `app/static/css/app.css`: rewrite `.glass-card` to solid surface - `background: white`, `border: 1px solid oklch(0.92 0.005 260)`, remove `backdrop-filter`. Dark variant: `background: var(--dark-bg-elevated)`, `border-color: var(--dark-border)` | | |
 | TASK-140 | In `app/static/css/app.css`: keep `.glass` and `.glass-strong` ONLY for navbar. Add comment documenting this constraint | | |
 | TASK-141 | In `app/static/css/app.css`: rewrite `.stat-card` to solid: `background: white`, remove `backdrop-filter`. Dark: `background: var(--dark-bg-elevated)` | | |
-| TASK-142 | In `app/static/css/app.css`: rewrite `.modal-panel` — light: `background: white`, dark: `background: var(--dark-bg)`. Remove gradient backgrounds | | |
-| TASK-143 | In `app/static/css/app.css`: rewrite `.modal-header` — light: `background: oklch(0.97 0.02 155)`, dark: `background: oklch(0.2 0.03 155)`. Remove backdrop-blur | | |
+| TASK-142 | In `app/static/css/app.css`: rewrite `.modal-panel` - light: `background: white`, dark: `background: var(--dark-bg)`. Remove gradient backgrounds | | |
+| TASK-143 | In `app/static/css/app.css`: rewrite `.modal-header` - light: `background: oklch(0.97 0.02 155)`, dark: `background: oklch(0.2 0.03 155)`. Remove backdrop-blur | | |
 
 ### Implementation Phase 19: Hero Section Redesign
 
@@ -490,8 +490,8 @@ Acceptance checks:
 
 | Task | Description | Completed | Date |
 |------|-------------|-----------|------|
-| TASK-144 | In `app/templates/_macros.html`: rewrite `hero()` macro — remove gradient bg, use `bg-zinc-50 dark:bg-zinc-950` (transparent to page bg). Add `py-16 md:py-24` padding. Headline: `font-display font-bold text-4xl md:text-5xl lg:text-6xl tracking-tight text-zinc-900 dark:text-white`. Remove SVG dot overlay | | |
-| TASK-145 | In `app/templates/modules/index.html`: update hero call — add description text "Search through Republic Polytechnic's 537 modules, compare courses, and read student reviews" | | |
+| TASK-144 | In `app/templates/_macros.html`: rewrite `hero()` macro - remove gradient bg, use `bg-zinc-50 dark:bg-zinc-950` (transparent to page bg). Add `py-16 md:py-24` padding. Headline: `font-display font-bold text-4xl md:text-5xl lg:text-6xl tracking-tight text-zinc-900 dark:text-white`. Remove SVG dot overlay | | |
+| TASK-145 | In `app/templates/modules/index.html`: update hero call - add description text "Search through Republic Polytechnic's 537 modules, compare courses, and read student reviews" | | |
 
 ### Implementation Phase 20: Component Restyling
 
@@ -499,13 +499,13 @@ Acceptance checks:
 
 | Task | Description | Completed | Date |
 |------|-------------|-----------|------|
-| TASK-146 | In `app/static/css/app.css`: rewrite `.btn-primary` — remove gradient, use solid `background: var(--color-primary-500)`, `border-radius: 0.75rem`, no border. Hover: `background: var(--color-primary-600)`, `transform: translateY(-1px)`, `box-shadow: 0 4px 12px oklch(0.66 0.16 149 / 0.3)`. Dark: same but `primary-600` base | | |
-| TASK-147 | In `app/static/css/app.css`: rewrite `.btn-outline` — `background: white`, `border: 1px solid zinc-200`, `color: zinc-700`. Hover: `background: zinc-50`. Dark: `bg-zinc-800`, `border-zinc-700`, `text-zinc-200` | | |
-| TASK-148 | In `app/static/css/app.css`: rewrite `.input-field` — `background: white`, `border: 1px solid oklch(0.9 0.005 260)`, `border-radius: 0.75rem`. Remove `backdrop-filter`. Dark: `bg-zinc-900`, `border-zinc-800` | | |
+| TASK-146 | In `app/static/css/app.css`: rewrite `.btn-primary` - remove gradient, use solid `background: var(--color-primary-500)`, `border-radius: 0.75rem`, no border. Hover: `background: var(--color-primary-600)`, `transform: translateY(-1px)`, `box-shadow: 0 4px 12px oklch(0.66 0.16 149 / 0.3)`. Dark: same but `primary-600` base | | |
+| TASK-147 | In `app/static/css/app.css`: rewrite `.btn-outline` - `background: white`, `border: 1px solid zinc-200`, `color: zinc-700`. Hover: `background: zinc-50`. Dark: `bg-zinc-800`, `border-zinc-700`, `text-zinc-200` | | |
+| TASK-148 | In `app/static/css/app.css`: rewrite `.input-field` - `background: white`, `border: 1px solid oklch(0.9 0.005 260)`, `border-radius: 0.75rem`. Remove `backdrop-filter`. Dark: `bg-zinc-900`, `border-zinc-800` | | |
 | TASK-149 | In `app/static/css/app.css`: update `.select-field` to match input-field styling (solid bg, no blur) | | |
-| TASK-150 | In `app/static/css/app.css`: update `.badge` — `background: oklch(0.97 0.02 155)`, `color: oklch(0.49 0.15 150)`, `border: 1px solid oklch(0.89 0.09 155 / 0.5)`. Dark: `bg oklch(0.2 0.02 150)`, `text oklch(0.85 0.08 150)` | | |
-| TASK-151 | In `app/static/css/app.css`: update `.review-item` — `border-bottom: 1px solid oklch(0.92 0.005 260)` | | |
-| TASK-152 | In `app/static/js/ui.js`: update module card HTML generation — replace `glass-card` class with new solid card class. Keep existing content structure | | |
+| TASK-150 | In `app/static/css/app.css`: update `.badge` - `background: oklch(0.97 0.02 155)`, `color: oklch(0.49 0.15 150)`, `border: 1px solid oklch(0.89 0.09 155 / 0.5)`. Dark: `bg oklch(0.2 0.02 150)`, `text oklch(0.85 0.08 150)` | | |
+| TASK-151 | In `app/static/css/app.css`: update `.review-item` - `border-bottom: 1px solid oklch(0.92 0.005 260)` | | |
+| TASK-152 | In `app/static/js/ui.js`: update module card HTML generation - replace `glass-card` class with new solid card class. Keep existing content structure | | |
 
 ### Implementation Phase 21: Header & Footer
 
@@ -513,10 +513,10 @@ Acceptance checks:
 
 | Task | Description | Completed | Date |
 |------|-------------|-----------|------|
-| TASK-153 | In `app/templates/base.html`: update header — height `h-20` (from `h-16`). Add `border-b border-zinc-200 dark:border-zinc-800` bottom border. Background: keep glass-strong for light, use `bg-zinc-900/90` for dark | | |
-| TASK-154 | In `app/templates/base.html`: update logo — use `font-display font-bold` on "ModuleGo" text. Keep the emerald icon box | | |
-| TASK-155 | In `app/templates/_macros.html`: update `navLinks()` — use `font-display font-semibold text-[15px]`, active state: `text-zinc-900 dark:text-white underline underline-offset-4`, hover: `text-zinc-600 dark:text-zinc-300`. Remove icon from nav links (cleaner) | | |
-| TASK-156 | In `app/templates/base.html`: rewrite footer to 3-column grid — col 1: logo + tagline, col 2: quick links (Home, Comparison, Reviews), col 3: data source + GitHub. Use `bg-zinc-50 dark:bg-zinc-950` (same as page bg), `border-t border-zinc-200 dark:border-zinc-800`. Padding: `py-12` | | |
+| TASK-153 | In `app/templates/base.html`: update header - height `h-20` (from `h-16`). Add `border-b border-zinc-200 dark:border-zinc-800` bottom border. Background: keep glass-strong for light, use `bg-zinc-900/90` for dark | | |
+| TASK-154 | In `app/templates/base.html`: update logo - use `font-display font-bold` on "ModuleGo" text. Keep the emerald icon box | | |
+| TASK-155 | In `app/templates/_macros.html`: update `navLinks()` - use `font-display font-semibold text-[15px]`, active state: `text-zinc-900 dark:text-white underline underline-offset-4`, hover: `text-zinc-600 dark:text-zinc-300`. Remove icon from nav links (cleaner) | | |
+| TASK-156 | In `app/templates/base.html`: rewrite footer to 3-column grid - col 1: logo + tagline, col 2: quick links (Home, Comparison, Reviews), col 3: data source + GitHub. Use `bg-zinc-50 dark:bg-zinc-950` (same as page bg), `border-t border-zinc-200 dark:border-zinc-800`. Padding: `py-12` | | |
 
 ### Implementation Phase 22: Page-Specific Updates
 
@@ -526,7 +526,7 @@ Acceptance checks:
 |------|-------------|-----------|------|
 | TASK-157 | In `app/templates/modules/comparison.html`: update hero call to use new hero macro. Ensure comparison panel uses solid card styling (not glass) | | |
 | TASK-158 | In `app/templates/modules/reviews.html`: update hero call. Ensure stat cards use new `.stat-card` solid styling. Ensure review cards use solid bg | | |
-| TASK-159 | In `app/static/js/comparison.js`: update module card HTML generation — replace `glass-card` class with new solid card class. Keep existing content structure | | |
+| TASK-159 | In `app/static/js/comparison.js`: update module card HTML generation - replace `glass-card` class with new solid card class. Keep existing content structure | | |
 
 ### Implementation Phase 23: Dark Mode Polish
 
@@ -534,9 +534,9 @@ Acceptance checks:
 
 | Task | Description | Completed | Date |
 |------|-------------|-----------|------|
-| TASK-160 | Audit all `.dark` CSS rules in `app/static/css/app.css` — ensure every component has proper dark variant using updated zinc-based vars | | |
+| TASK-160 | Audit all `.dark` CSS rules in `app/static/css/app.css` - ensure every component has proper dark variant using updated zinc-based vars | | |
 | TASK-161 | In `app/templates/base.html`: ensure footer dark mode uses `bg-zinc-950` not `bg-slate-950` | | |
-| TASK-162 | Test theme toggle in browser — verify FOUC prevention script still works, light/dark/system all render correctly | | |
+| TASK-162 | Test theme toggle in browser - verify FOUC prevention script still works, light/dark/system all render correctly | | |
 
 ### Implementation Phase 24: Verification
 
@@ -544,16 +544,16 @@ Acceptance checks:
 
 | Task | Description | Completed | Date |
 |------|-------------|-----------|------|
-| TASK-163 | Visual check: home page light mode — hero, search bar, module cards, pagination, footer | | |
-| TASK-164 | Visual check: home page dark mode — same components, verify contrast | | |
-| TASK-165 | Visual check: comparison page light + dark — dual search, VS badge, comparison table | | |
-| TASK-166 | Visual check: reviews page light + dark — stats, filter toolbar, review cards | | |
+| TASK-163 | Visual check: home page light mode - hero, search bar, module cards, pagination, footer | | |
+| TASK-164 | Visual check: home page dark mode - same components, verify contrast | | |
+| TASK-165 | Visual check: comparison page light + dark - dual search, VS badge, comparison table | | |
+| TASK-166 | Visual check: reviews page light + dark - stats, filter toolbar, review cards | | |
 | TASK-167 | Functional check: search, filter, sort, pagination, detail modal, review CRUD all work | | |
 | TASK-168 | Mobile check: responsive layout at 375px, 768px, 1024px viewports | | |
 
 ### Implementation Phase 25: Security Hardening (Anonymous Ownership, CSRF, Rate Limiting)
 
-- GOAL-025: Address security issues — add anonymous ownership, CSRF protection, and rate limiting
+- GOAL-025: Address security issues - add anonymous ownership, CSRF protection, and rate limiting
 
 #### Phase 25.1: Backend Security Infrastructure
 
@@ -563,7 +563,7 @@ Acceptance checks:
 |------|-------------|-----------|------|
 | TASK-169 | Add `Flask-WTF>=1.2.0` and `Flask-Limiter>=3.0.0` to `requirements.txt` | ✅ | 2026-07-19 |
 | TASK-170 | Import `CSRFProtect` from `flask_wtf.csrf` and `Limiter` from `flask_limiter` in `app.py` | ✅ | 2026-07-19 |
-| TASK-171 | Initialize `CSRFProtect(app)` — exempt GET routes, apply to POST/PUT/DELETE | ✅ | 2026-07-19 |
+| TASK-171 | Initialize `CSRFProtect(app)` - exempt GET routes, apply to POST/PUT/DELETE | ✅ | 2026-07-19 |
 | TASK-172 | Initialize `Limiter(app, default_limits=["200 per hour"])` | ✅ | 2026-07-19 |
 | TASK-173 | Add rate limits on review endpoints: `@limiter.limit("20/hour")` on POST, `@limiter.limit("10/hour")` on PUT and DELETE | ✅ | 2026-07-19 |
 | TASK-174 | Exempt `/api/modules` and `/api/courses` from CSRF (read-only GET endpoints) | ✅ | 2026-07-19 |
@@ -582,7 +582,7 @@ Acceptance checks:
 | Task | Description | Completed | Date |
 |------|-------------|-----------|------|
 | TASK-177 | Add `owner_token TEXT` column to SQLite `init_db()` schema in `app.py` | ✅ | 2026-07-19 |
-| TASK-178 | Create `generate_owner_token()` function — returns `uuid4().hex` (32-char hex string) | ✅ | 2026-07-19 |
+| TASK-178 | Create `generate_owner_token()` function - returns `uuid4().hex` (32-char hex string) | ✅ | 2026-07-19 |
 | TASK-179 | Update `ReviewRepository.create()` to accept and store `owner_token` in payload | ✅ | 2026-07-19 |
 | TASK-180 | Update `ReviewRepository.update()` to verify `owner_token` matches before update | ✅ | 2026-07-19 |
 | TASK-181 | Update `ReviewRepository.delete()` to verify `owner_token` matches before delete | ✅ | 2026-07-19 |
@@ -608,7 +608,7 @@ Acceptance checks:
 
 | Task | Description | Completed | Date |
 |------|-------------|-----------|------|
-| TASK-190 | Add `getOwnerToken()` to `app/static/js/utils.js` — generates UUID4 on first call, persists to `localStorage key 'modulego_owner_token'` | ✅ | 2026-07-19 |
+| TASK-190 | Add `getOwnerToken()` to `app/static/js/utils.js` - generates UUID4 on first call, persists to `localStorage key 'modulego_owner_token'` | ✅ | 2026-07-19 |
 | TASK-191 | In `detail.js`: add `X-Owner-Token` header to POST/PUT/DELETE fetch calls in `saveReview()` and `deleteReview()` | ✅ | 2026-07-19 |
 | TASK-192 | In `reviews.js`: add `X-Owner-Token` header to PUT/DELETE fetch calls in `saveEdit()` and `deleteReview()` | ✅ | 2026-07-19 |
 | TASK-193 | In `reviews.js`: store `owner_token` from response on create, persist to localStorage | ✅ | 2026-07-19 |
@@ -642,14 +642,14 @@ Acceptance checks:
 
 #### Phase 26.1: ~~Supabase Upsert Script~~ (Superseded by Phase 34)
 
-- GOAL-26.1: ~~Create standalone upsert script for GitHub Actions~~ — Supabase removed in Phase 34. Scraped JSON is now loaded directly into PostgreSQL via `seed_db.py` or local SQLite.
+- GOAL-26.1: ~~Create standalone upsert script for GitHub Actions~~ - Supabase removed in Phase 34. Scraped JSON is now loaded directly into PostgreSQL via `seed_db.py` or local SQLite.
 
 | Task | Description | Completed | Date |
 |------|-------------|-----------|------|
-| TASK-207 | ~~Create `upsert_to_supabase.py`~~ — Superseded; replaced by `seed_db.py` for PostgreSQL seeding | ✅ | 2026-07-19 |
-| TASK-208 | ~~Implement `upsert_modules()`~~ — Superseded; module data loaded via PostgreSQL or JSON fallback | ✅ | 2026-07-19 |
-| TASK-210 | ~~Implement `upsert_courses()`~~ — Superseded; course data loaded via PostgreSQL or JSON fallback | ✅ | 2026-07-19 |
-| TASK-211 | ~~Fix double-encoding bug~~ — Superseded with upsert removal | ✅ | 2026-07-19 |
+| TASK-207 | ~~Create `upsert_to_supabase.py`~~ - Superseded; replaced by `seed_db.py` for PostgreSQL seeding | ✅ | 2026-07-19 |
+| TASK-208 | ~~Implement `upsert_modules()`~~ - Superseded; module data loaded via PostgreSQL or JSON fallback | ✅ | 2026-07-19 |
+| TASK-210 | ~~Implement `upsert_courses()`~~ - Superseded; course data loaded via PostgreSQL or JSON fallback | ✅ | 2026-07-19 |
+| TASK-211 | ~~Fix double-encoding bug~~ - Superseded with upsert removal | ✅ | 2026-07-19 |
 
 #### Phase 26.2: GitHub Actions Workflow
 
@@ -657,11 +657,11 @@ Acceptance checks:
 
 | Task | Description | Completed | Date |
 |------|-------------|-----------|------|
-| TASK-212 | Create `.github/workflows/scrape.yml` — weekly cron (Sunday 2am UTC) + `workflow_dispatch` | ✅ | 2026-07-19 |
+| TASK-212 | Create `.github/workflows/scrape.yml` - weekly cron (Sunday 2am UTC) + `workflow_dispatch` | ✅ | 2026-07-19 |
 | TASK-213 | Add Python Playwright setup for browser-based token extraction | ✅ | 2026-07-20 |
 | TASK-214 | Install Playwright Chromium in the scraping workflow | ✅ | 2026-07-20 |
 | TASK-215 | Add `run_all.py` execution step to workflow | ✅ | 2026-07-19 |
-| TASK-216 | ~~Add `SUPABASE_URL` and `SUPABASE_SECRET_KEY` as required repository secrets~~ — Superseded; Supabase removed in Phase 34 | ✅ | 2026-07-19 |
+| TASK-216 | ~~Add `SUPABASE_URL` and `SUPABASE_SECRET_KEY` as required repository secrets~~ - Superseded; Supabase removed in Phase 34 | ✅ | 2026-07-19 |
 
 #### Phase 26.3: Scraping Script Updates
 
@@ -674,7 +674,7 @@ Acceptance checks:
 | TASK-219 | Add polling loop for API request capture in step1 (replaces fixed sleep) | ✅ | 2026-07-19 |
 | TASK-220 | Remove `active` column from both step2_scrape_all_modules.py scripts | ✅ | 2026-07-19 |
 | TASK-221 | Rename `rp_diplomas_curriculum.json/csv` → `rp_courses.json/csv` in step3 | ✅ | 2026-07-19 |
-| TASK-222 | Update `run_all.py` — skip step1 if tokens.json exists, add live feedback | ✅ | 2026-07-19 |
+| TASK-222 | Update `run_all.py` - skip step1 if tokens.json exists, add live feedback | ✅ | 2026-07-19 |
 | TASK-223 | Add `.gitignore` rule for `app/static/local-data/data/` (scraping output) | ✅ | 2026-07-19 |
 
 #### Phase 26.4: Scraping Pipeline Steps 4-5
@@ -683,10 +683,10 @@ Acceptance checks:
 
 | Task | Description | Completed | Date |
 |------|-------------|-----------|------|
-| TASK-238 | Create `app/static/local-data/scripts/step4_scrape_minors.py` — scrape RP minor programme data | ✅ | 2026-07-28 |
-| TASK-239 | Create `app/static/local-data/scripts/step5_generate_career_paths.py` — generate career path mappings | ✅ | 2026-07-28 |
+| TASK-238 | Create `app/static/local-data/scripts/step4_scrape_minors.py` - scrape RP minor programme data | ✅ | 2026-07-28 |
+| TASK-239 | Create `app/static/local-data/scripts/step5_generate_career_paths.py` - generate career path mappings | ✅ | 2026-07-28 |
 | TASK-240 | Update `run_all.py` to include steps 4 and 5 in the pipeline | ✅ | 2026-07-28 |
-| TASK-241 | ~~Update `upsert_to_supabase.py` to handle minors and career paths~~ — Superseded; `seed_db.py` handles PostgreSQL seeding | ✅ | 2026-07-28 |
+| TASK-241 | ~~Update `upsert_to_supabase.py` to handle minors and career paths~~ - Superseded; `seed_db.py` handles PostgreSQL seeding | ✅ | 2026-07-28 |
 | TASK-242 | Add `/api/minors` endpoint to serve minor programme data | ✅ | 2026-07-28 |
 | TASK-243 | Add `/api/career-paths` endpoint to serve career path data | ✅ | 2026-07-28 |
 
@@ -729,10 +729,10 @@ The handler pipeline must run in this exact order, each returning early:
 | TASK-230 | Reorder gobot_chat handler pipeline to match the table above | ✅ | 2026-07-28 |
 | TASK-231 | Fix module code matching: strip punctuation from each token before checking against known codes, making "C270???" match | ✅ | 2026-07-28 |
 | TASK-232 | Fix generic search: allow single tokens ≥ 5 chars (removes the old len(tokens) >= 2 gate), require score ≥ max(2, len(tokens)//2) to avoid false positives from common words | ✅ | 2026-07-28 |
-| TASK-233 | Remove the old short-message catch-all (`if len(user_msg) < 10` placed before fallback) — replace with a proper greeting handler that runs ONLY after all other handlers fail AND message < 10 chars | ✅ | 2026-07-28 |
+| TASK-233 | Remove the old short-message catch-all (`if len(user_msg) < 10` placed before fallback) - replace with a proper greeting handler that runs ONLY after all other handlers fail AND message < 10 chars | ✅ | 2026-07-28 |
 | TASK-234 | Add `msg_clean = ''.join(c for c in msg_lower if c.isalnum() or c.isspace())` for tokenization so punctuation doesn't break search | ✅ | 2026-07-28 |
 | TASK-235 | Add module code index `module_codes = {m['code'].lower(): m for m in modules}` for O(1) code lookups | ✅ | 2026-07-28 |
-| TASK-236 | Remove the old duplicate condition (`if len(tokens) >= 2...` twice) — one condition + one `if scored` | ✅ | 2026-07-28 |
+| TASK-236 | Remove the old duplicate condition (`if len(tokens) >= 2...` twice) - one condition + one `if scored` | ✅ | 2026-07-28 |
 | TASK-237 | Verify the Python compiles with `py_compile` | ✅ | 2026-07-28 |
 
 ### Implementation Phase 29: GoBot Client-Side UI
@@ -741,7 +741,7 @@ The handler pipeline must run in this exact order, each returning early:
 
 | Task | Description | Completed | Date |
 |------|-------------|-----------|------|
-| TASK-244 | Create `app/static/js/gobot.js` with GoBot object — welcome popup, chat UI, quick-send buttons | ✅ | 2026-07-28 |
+| TASK-244 | Create `app/static/js/gobot.js` with GoBot object - welcome popup, chat UI, quick-send buttons | ✅ | 2026-07-28 |
 | TASK-245 | Implement message history persistence in localStorage | ✅ | 2026-07-28 |
 | TASK-246 | Implement POST /api/gobot communication with loading states | ✅ | 2026-07-28 |
 | TASK-247 | Add GoBot chat toggle button to base.html (desktop + mobile) | ✅ | 2026-07-28 |
@@ -752,9 +752,9 @@ The handler pipeline must run in this exact order, each returning early:
 
 | Task | Description | Completed | Date |
 |------|-------------|-----------|------|
-| TASK-248 | Create `app/static/js/bookmark.js` with BookmarkManager — toggle/add/remove/getModules/getCount/clear | ✅ | 2026-07-28 |
+| TASK-248 | Create `app/static/js/bookmark.js` with BookmarkManager - toggle/add/remove/getModules/getCount/clear | ✅ | 2026-07-28 |
 | TASK-249 | Implement localStorage persistence for bookmarks | ✅ | 2026-07-28 |
-| TASK-250 | Create `app/static/js/share.js` with ShareManager — getShareUrl/copyLink/exportCSV/showToast | ✅ | 2026-07-28 |
+| TASK-250 | Create `app/static/js/share.js` with ShareManager - getShareUrl/copyLink/exportCSV/showToast | ✅ | 2026-07-28 |
 | TASK-251 | Add bookmark toggle button to module cards in ui.js | ✅ | 2026-07-28 |
 | TASK-252 | Add share button to module detail modal in detail.js | ✅ | 2026-07-28 |
 
@@ -765,9 +765,9 @@ The handler pipeline must run in this exact order, each returning early:
 | Task | Description | Completed | Date |
 |------|-------------|-----------|------|
 | TASK-253 | Create `VoteRepository` class in app.py with dual-branch pattern (SQLite/PostgreSQL) | ✅ | 2026-07-28 |
-| TASK-254 | Implement `get_votes()` — return score and user vote for a single review | ✅ | 2026-07-28 |
-| TASK-255 | Implement `get_votes_bulk()` — return scores for multiple reviews (dashboard optimization) | ✅ | 2026-07-28 |
-| TASK-256 | Implement `vote()` — upsert vote, return updated score | ✅ | 2026-07-28 |
+| TASK-254 | Implement `get_votes()` - return score and user vote for a single review | ✅ | 2026-07-28 |
+| TASK-255 | Implement `get_votes_bulk()` - return scores for multiple reviews (dashboard optimization) | ✅ | 2026-07-28 |
+| TASK-256 | Implement `vote()` - upsert vote, return updated score | ✅ | 2026-07-28 |
 | TASK-257 | Add GET /api/reviews/<id>/vote endpoint | ✅ | 2026-07-28 |
 | TASK-258 | Add POST /api/reviews/<id>/vote endpoint | ✅ | 2026-07-28 |
 | TASK-259 | Add DELETE /api/reviews/<id>/vote endpoint | ✅ | 2026-07-28 |
@@ -780,14 +780,14 @@ The handler pipeline must run in this exact order, each returning early:
 
 | Task | Description | Completed | Date |
 |------|-------------|-----------|------|
-| TASK-262 | Create `.github/workflows/ci.yml` — lint, compile check, pytest on push/PR | ✅ | 2026-07-19 |
+| TASK-262 | Create `.github/workflows/ci.yml` - lint, compile check, pytest on push/PR | ✅ | 2026-07-19 |
 | TASK-263 | Add ruff lint step to CI workflow | ✅ | 2026-07-19 |
 | TASK-264 | Add py_compile check step to CI workflow | ✅ | 2026-07-19 |
 | TASK-265 | Add pytest step to CI workflow | ✅ | 2026-07-19 |
 
 ### Implementation Phase 33: Dark Mode Theme Refresh
 
-- GOAL-33: Simplify dark/light mode toggle to use YouTube's themeRefresh pattern — persist choice, full page reload, eliminate redundant client-side DOM manipulation
+- GOAL-33: Simplify dark/light mode toggle to use YouTube's themeRefresh pattern - persist choice, full page reload, eliminate redundant client-side DOM manipulation
 
 #### Phase 33.1: Remove redundant client-side theme application
 
@@ -851,7 +851,7 @@ The handler pipeline must run in this exact order, each returning early:
 | TASK-280 | Remove all Supabase SDK imports and client creation functions | ✅ | 2026-07-31 |
 | TASK-281 | Replace `sign_up_user()` with `User.create()` (bcrypt hash + insert) | ✅ | 2026-07-31 |
 | TASK-282 | Replace `sign_in_user()` with `User.find_by_email()` + `login_user()` | ✅ | 2026-07-31 |
-| TASK-283 | Remove `verify_access_token()` / `refresh_user_session()` — Flask-Login handles sessions | ✅ | 2026-07-31 |
+| TASK-283 | Remove `verify_access_token()` / `refresh_user_session()` - Flask-Login handles sessions | ✅ | 2026-07-31 |
 | TASK-284 | Replace `sign_out_user()` with `logout_user()` | ✅ | 2026-07-31 |
 | TASK-285 | Replace `update_display_name()` with `User.update_display_name()` | ✅ | 2026-07-31 |
 | TASK-286 | Replace `change_user_password()` with `current_user.change_password()` | ✅ | 2026-07-31 |
@@ -878,8 +878,8 @@ The handler pipeline must run in this exact order, each returning early:
 
 | Task | Description | Completed | Date |
 |------|-------------|-----------|------|
-| TASK-296 | Rewrite `tests/test_auth.py` — use actual `User.create()` / login instead of mocking Supabase | ✅ | 2026-07-31 |
-| TASK-297 | Update `tests/test_ownership.py` — use Flask-Login registration/login | ✅ | 2026-07-31 |
+| TASK-296 | Rewrite `tests/test_auth.py` - use actual `User.create()` / login instead of mocking Supabase | ✅ | 2026-07-31 |
+| TASK-297 | Update `tests/test_ownership.py` - use Flask-Login registration/login | ✅ | 2026-07-31 |
 | TASK-298 | Fix navbar templates: `{% if current_user %}` → `{% if current_user.is_authenticated %}` | ✅ | 2026-07-31 |
 | TASK-299 | Verify all 89 tests pass | ✅ | 2026-07-31 |
 
@@ -893,11 +893,11 @@ The handler pipeline must run in this exact order, each returning early:
 | TASK-301 | Add `flask-login` and `bcrypt` to requirements-runtime.txt | ✅ | 2026-07-31 |
 | TASK-302 | Remove `SUPABASE_URL`, `SUPABASE_SECRET_KEY`, `SUPABASE_PUBLISHABLE_KEY` from .env.example | ✅ | 2026-07-31 |
 | TASK-303 | Remove `os.environ.get('VERCEL')` check from app.py | ✅ | 2026-07-31 |
-| TASK-304 | Update README.md — remove Supabase badge, env vars, account setup section | ✅ | 2026-07-31 |
-| TASK-305 | Run ruff check — all files clean | ✅ | 2026-07-31 |
-| TASK-306 | Update AGENTS.md — remove triple-branch Supabase pattern, fix API route descriptions, update file map, remove upsert_to_supabase.py reference | ✅ | 2026-07-31 |
-| TASK-307 | Update `app/static/local-data/SCRAPING_GUIDE.md` — remove Supabase upsert section, update workflow description | ✅ | 2026-07-31 |
-| TASK-308 | Update `.github/copilot-instructions.md` — remove Supabase key security references | ✅ | 2026-07-31 |
+| TASK-304 | Update README.md - remove Supabase badge, env vars, account setup section | ✅ | 2026-07-31 |
+| TASK-305 | Run ruff check - all files clean | ✅ | 2026-07-31 |
+| TASK-306 | Update AGENTS.md - remove triple-branch Supabase pattern, fix API route descriptions, update file map, remove upsert_to_supabase.py reference | ✅ | 2026-07-31 |
+| TASK-307 | Update `app/static/local-data/SCRAPING_GUIDE.md` - remove Supabase upsert section, update workflow description | ✅ | 2026-07-31 |
+| TASK-308 | Update `.github/copilot-instructions.md` - remove Supabase key security references | ✅ | 2026-07-31 |
 
 ### Implementation Phase 35: Flask Folder Structure Refactoring
 
@@ -909,15 +909,15 @@ The handler pipeline must run in this exact order, each returning early:
 
 | Task | Description | Completed | Date |
 |------|-------------|-----------|------|
-| TASK-309 | Create `app/__init__.py` with `create_app()` factory — initializes Flask, CSRF, Limiter, LoginManager, registers blueprints, calls `init_db()` | ✅ | 2026-08-02 |
-| TASK-310 | Create `app/db.py` — consolidate database helpers: `get_db()`, `database_connection()`, `get_pg_db()`, `pg_connection()`, `use_sqlite_reviews()`, `use_postgres()`, `init_db()`, row mappers (`review_to_dict`, `public_review`, `select_review`) | ✅ | 2026-08-02 |
-| TASK-311 | Create `app/models.py` — move `User` class from root `user_model.py`, replace deferred `import app` with `current_app` / `app.db.get_db()` | ✅ | 2026-08-02 |
-| TASK-312 | Create `app/core.py` — consolidate ownership helpers, repositories (`ReviewRepository`, `VoteRepository`, `BookmarkRepository`, `OwnershipRepository`), validation, Gemini integration, GoBot logic, data loading, career paths | ✅ | 2026-08-02 |
+| TASK-309 | Create `app/__init__.py` with `create_app()` factory - initializes Flask, CSRF, Limiter, LoginManager, registers blueprints, calls `init_db()` | ✅ | 2026-08-02 |
+| TASK-310 | Create `app/db.py` - consolidate database helpers: `get_db()`, `database_connection()`, `get_pg_db()`, `pg_connection()`, `use_sqlite_reviews()`, `use_postgres()`, `init_db()`, row mappers (`review_to_dict`, `public_review`, `select_review`) | ✅ | 2026-08-02 |
+| TASK-311 | Create `app/models.py` - move `User` class from root `user_model.py`, replace deferred `import app` with `current_app` / `app.db.get_db()` | ✅ | 2026-08-02 |
+| TASK-312 | Create `app/core.py` - consolidate ownership helpers, repositories (`ReviewRepository`, `VoteRepository`, `BookmarkRepository`, `OwnershipRepository`), validation, Gemini integration, GoBot logic, data loading, career paths | ✅ | 2026-08-02 |
 | TASK-313 | Create `app/routes/__init__.py` (empty) | ✅ | 2026-08-02 |
-| TASK-314 | Create `app/routes/auth.py` — auth blueprint with forms and routes from root `auth_routes.py` | ✅ | 2026-08-02 |
-| TASK-315 | Create `app/routes/api.py` — API blueprint with all `/api/*` endpoints extracted from root `app.py` | ✅ | 2026-08-02 |
-| TASK-316 | Create `app/routes/pages.py` — page view functions (`/`, `/comparison`, `/bookmarks`, `/reviews`) | ✅ | 2026-08-02 |
-| TASK-317 | Create `wsgi.py` at root — WSGI entry point for Gunicorn production deployment | ✅ | 2026-08-02 |
+| TASK-314 | Create `app/routes/auth.py` - auth blueprint with forms and routes from root `auth_routes.py` | ✅ | 2026-08-02 |
+| TASK-315 | Create `app/routes/api.py` - API blueprint with all `/api/*` endpoints extracted from root `app.py` | ✅ | 2026-08-02 |
+| TASK-316 | Create `app/routes/pages.py` - page view functions (`/`, `/comparison`, `/bookmarks`, `/reviews`) | ✅ | 2026-08-02 |
+| TASK-317 | Create `wsgi.py` at root - WSGI entry point for Gunicorn production deployment | ✅ | 2026-08-02 |
 | TASK-318 | Delete root `app.py`, `auth_routes.py`, `db.py`, `ownership.py`, `user_model.py` | ✅ | 2026-08-02 |
 | TASK-319 | Update `tests/test_auth.py` import: `from user_model import User` → `from app.models import User` | ✅ | 2026-08-02 |
 | TASK-320 | Add backward-compatible exports in `app/__init__.py` (`app`, `init_db`, `db_name`, `_modules_cache`, etc.) for test compatibility | ✅ | 2026-08-02 |
@@ -946,7 +946,7 @@ The handler pipeline must run in this exact order, each returning early:
 
 ### Implementation Phase 36: Python Backend Code Quality Audit
 
-- GOAL-36: Fix code quality issues found during comprehensive audit — naming, redundancy, comments, best practices
+- GOAL-36: Fix code quality issues found during comprehensive audit - naming, redundancy, comments, best practices
 
 #### Phase 36.1: High-Severity Fixes
 
@@ -954,8 +954,8 @@ The handler pipeline must run in this exact order, each returning early:
 
 | Task | Description | Completed | Date |
 |------|-------------|-----------|------|
-| TASK-329 | Fix dead `USE_POSTGRES` config check in `api.py` `get_courses()` — replace with `use_postgres()` from `app.db` | ✅ | 2026-08-02 |
-| TASK-330 | Remove duplicate unregistered `Limiter` instance in `api.py` — route-specific rate limits were never enforced | ✅ | 2026-08-02 |
+| TASK-329 | Fix dead `USE_POSTGRES` config check in `api.py` `get_courses()` - replace with `use_postgres()` from `app.db` | ✅ | 2026-08-02 |
+| TASK-330 | Remove duplicate unregistered `Limiter` instance in `api.py` - route-specific rate limits were never enforced | ✅ | 2026-08-02 |
 | TASK-331 | Add warning when `FLASK_SECRET_KEY` is not set in `__init__.py` | ✅ | 2026-08-02 |
 | TASK-332 | Remove all dead `@limiter.limit()` decorators from API routes (applied to unregistered limiter) | ✅ | 2026-08-02 |
 
@@ -993,7 +993,7 @@ The handler pipeline must run in this exact order, each returning early:
 | TASK-351 | Update `test_reviews.py` to use shared fixtures | ✅ | 2026-08-02 |
 | TASK-352 | Update `test_security.py` to use shared fixtures | ✅ | 2026-08-02 |
 | TASK-353 | Remove redundant `TESTING=True` from individual test fixtures (autouse handles it) | ✅ | 2026-08-02 |
-| TASK-354 | Fix `load_dotenv()` missing from app factory — `.env` not loaded | ✅ | 2026-08-02 |
+| TASK-354 | Fix `load_dotenv()` missing from app factory - `.env` not loaded | ✅ | 2026-08-02 |
 | TASK-355 | Fix CSRF exemptions missing for `generate_comparison` and `gobot_chat` POST endpoints | ✅ | 2026-08-02 |
 | TASK-356 | Fix `bookmark.js` `BookmarksPage.init()` crashing on non-bookmarks pages | ✅ | 2026-08-02 |
 
@@ -1053,7 +1053,7 @@ The handler pipeline must run in this exact order, each returning early:
 
 | Task | Description | Completed | Date |
 |------|-------------|-----------|------|
-| TASK-378 | Fix `compileall` step in `ci.yml` — was referencing deleted root files, now references `app/`, `tests/`, `wsgi.py`, `seed_db.py` | ✅ | 2026-08-02 |
+| TASK-378 | Fix `compileall` step in `ci.yml` - was referencing deleted root files, now references `app/`, `tests/`, `wsgi.py`, `seed_db.py` | ✅ | 2026-08-02 |
 
 #### Phase 38.2: Nginx Hardening
 
@@ -1084,7 +1084,7 @@ The handler pipeline must run in this exact order, each returning early:
 - **ALT-003**: IndexedDB for persistence - Rejected as PostgreSQL provides better querying and cross-device access
 - **ALT-004**: Bootstrap 5 + Tailwind hybrid - Rejected to avoid CSS bloat and maintain clean utility-only approach
 - **ALT-005**: Separate rating and comment systems - Rejected in favor of unified review system
-- **ALT-006**: Flask-Login with PostgreSQL — chosen for lightweight auth without external services
+- **ALT-006**: Flask-Login with PostgreSQL - chosen for lightweight auth without external services
 - **ALT-007**: Bootstrap Modal with Tailwind CSS - Rejected in favor of fully custom modal to eliminate Bootstrap JS dependency
 - **ALT-008**: Keep glassmorphism but tone it down - Rejected because the SLP pattern of solid surfaces is cleaner and more maintainable. Glassmorphism on cards fights with content hierarchy
 - **ALT-009**: Switch to a different accent color (blue, rose) - Rejected because emerald is RP's brand color and already established in the codebase
@@ -1106,19 +1106,19 @@ The handler pipeline must run in this exact order, each returning early:
 - **DEP-007**: bcrypt >=4.0.0 (password hashing)
 - **DEP-008**: python-dotenv 1.2.2 (env var loading)
 - **DEP-009**: Python 3.12+ runtime
-- **DEP-010**: Flask-WTF>=1.2.0 — CSRF protection
-- **DEP-011**: Flask-Limiter>=3.0.0 — Rate limiting
-- **DEP-012**: pytest>=8.0,<10.0 — Test framework
-- **DEP-013**: psycopg2-binary>=2.9,<3.0 — PostgreSQL adapter
-- **DEP-014**: playwright>=1.50,<2.0 — Browser automation for scraping
-- **DEP-015**: requests>=2.32,<3.0 — HTTP client for scraping scripts
-- **DEP-016**: httpx>=0.27,<2.0 — Async HTTP client
-- **DEP-017**: crawl4ai>=0.2.0 — Web crawling framework
-- **DEP-018**: beautifulsoup4>=4.12 — HTML parsing for scraping
+- **DEP-010**: Flask-WTF>=1.2.0 - CSRF protection
+- **DEP-011**: Flask-Limiter>=3.0.0 - Rate limiting
+- **DEP-012**: pytest>=8.0,<10.0 - Test framework
+- **DEP-013**: psycopg2-binary>=2.9,<3.0 - PostgreSQL adapter
+- **DEP-014**: playwright>=1.50,<2.0 - Browser automation for scraping
+- **DEP-015**: requests>=2.32,<3.0 - HTTP client for scraping scripts
+- **DEP-016**: httpx>=0.27,<2.0 - Async HTTP client
+- **DEP-017**: crawl4ai>=0.2.0 - Web crawling framework
+- **DEP-018**: beautifulsoup4>=4.12 - HTML parsing for scraping
 - **DEP-019**: Outfit font via Google Fonts CDN (display headings)
 - **DEP-020**: Gemini API key (comparison generation and GoBot chatbot)
-- **DEP-G01**: Only modifies `app.py` function `gobot_chat` — no other files
-- **DEP-G02**: Depends on `_build_modules_list()`, `_load_career_paths()`, `ReviewRepository` — all already exist
+- **DEP-G01**: Only modifies `app.py` function `gobot_chat` - no other files
+- **DEP-G02**: Depends on `_build_modules_list()`, `_load_career_paths()`, `ReviewRepository` - all already exist
 
 ## 5. Files
 
@@ -1129,9 +1129,9 @@ The handler pipeline must run in this exact order, each returning early:
 | `app/models.py` | Flask-Login `User` model with bcrypt (SQLite + PostgreSQL dual-backend) |
 | `app/core.py` | Ownership helpers, repositories, validation, Gemini integration, GoBot, data loading |
 | `app/routes/__init__.py` | Routes package |
-| `app/routes/auth.py` | Auth blueprint — registration, login, profile, password, deletion |
-| `app/routes/api.py` | API blueprint — modules, reviews, votes, bookmarks, ownership, comparison, gobot |
-| `app/routes/pages.py` | Page view functions — home, comparison, bookmarks, reviews dashboards |
+| `app/routes/auth.py` | Auth blueprint - registration, login, profile, password, deletion |
+| `app/routes/api.py` | API blueprint - modules, reviews, votes, bookmarks, ownership, comparison, gobot |
+| `app/routes/pages.py` | Page view functions - home, comparison, bookmarks, reviews dashboards |
 | `app/templates/modules/index.html` | Main search and browse page with collapsible filter panel |
 | `app/templates/modules/comparison.html` | Module comparison page (Tailwind glassmorphism) |
 | `app/templates/modules/reviews.html` | Review dashboard page (Tailwind glassmorphism) |
@@ -1148,21 +1148,21 @@ The handler pipeline must run in this exact order, each returning early:
 | `app/static/js/comparison.js` | Module comparison logic (Tailwind markup) |
 | `app/static/js/detail.js` | Module detail modal + review CRUD (ownership-based) |
 | `app/static/js/reviews.js` | Review dashboard + module detail review CRUD |
-| `app/static/js/bookmark.js` | BookmarkManager — favorites with localStorage (guest) and server-side API (account) + bookmarks page rendering |
+| `app/static/js/bookmark.js` | BookmarkManager - favorites with localStorage (guest) and server-side API (account) + bookmarks page rendering |
 | `app/static/js/gobot.js` | GoBot chatbot client-side UI (welcome popup, chat interface, quick-send buttons, message history) |
 | `app/static/local-data/scripts/step1_get_tokens.py` | Playwright browser automation for RP session token extraction |
 | `app/static/local-data/scripts/step2_scrape_all_modules.py` | Scrapes module synopsis data from RP OutSystems |
 | `app/static/local-data/scripts/step3_scrape_diplomas.py` | Scrapes diploma curriculum data (courses + module mappings) |
 | `app/static/local-data/scripts/step4_scrape_minors.py` | Scrapes RP minor programme data |
 | `app/static/local-data/scripts/step5_generate_career_paths.py` | Generates career path data from module/career mappings |
-| `app/static/local-data/data/` | Scraping output (gitignored) — tokens.json, rp_modules_synopsis, rp_courses, rp_minors, career_paths |
+| `app/static/local-data/data/` | Scraping output (gitignored) - tokens.json, rp_modules_synopsis, rp_courses, rp_minors, career_paths |
 | `app/static/local-data/run_all.py` | Sequential runner for scraping steps 1-5 |
 | `app/static/local-data/SCRAPING_GUIDE.md` | Documentation for the scraping pipeline |
 | `wsgi.py` | WSGI entry point for Gunicorn production deployment |
-| `seed_db.py` | PostgreSQL seed script — creates tables and upserts scraped JSON data |
+| `seed_db.py` | PostgreSQL seed script - creates tables and upserts scraped JSON data |
 | `requirements.txt` | Python dependencies (Flask, Flask-Login, bcrypt, Flask-WTF, Flask-Limiter, etc.) |
 | `requirements-runtime.txt` | Production-only dependencies (subset of requirements.txt) |
-| `tests/conftest.py` | Pytest fixtures — app, client, auth_client, CSRF disabled for testing |
+| `tests/conftest.py` | Pytest fixtures - app, client, auth_client, CSRF disabled for testing |
 | `tests/test_reviews.py` | Pytest test suite for review API endpoints |
 | `tests/test_security.py` | Pytest test suite for SQL injection, XSS, mass assignment, boundary conditions |
 | `tests/test_comparison.py` | Pytest test suite for comparison API endpoints |
@@ -1195,16 +1195,16 @@ The handler pipeline must run in this exact order, each returning early:
 - **TEST-018**: Arrow keys navigate pages when pagination focused
 - **TEST-019**: Screen reader announces page changes via aria-live
 - **TEST-020**: All pytest tests pass after JS merge refactor
-- **TEST-021**: Run `python app/static/local-data/scripts/step3_scrape_diplomas.py` — ~44 diploma entries output
-- **TEST-022**: Visual regression — compare before/after screenshots of all 3 pages in light and dark mode
-- **TEST-023**: Contrast audit — verify WCAG AA (4.5:1) for all text against backgrounds in both modes
-- **TEST-024**: Functional regression — run `pytest tests/` to ensure no API or security tests break
-- **TEST-025**: Mobile responsive — verify no horizontal scroll or layout breaks at 375px width
-- **TEST-026**: Theme toggle — verify FOUC prevention, system preference detection, and manual toggle all work
-- **TEST-027**: Visual check: home page light mode — hero, search bar, module cards, pagination, footer
-- **TEST-028**: Visual check: home page dark mode — same components, verify contrast
-- **TEST-029**: Visual check: comparison page light + dark — dual search, VS badge, comparison table
-- **TEST-030**: Visual check: reviews page light + dark — stats, filter toolbar, review cards
+- **TEST-021**: Run `python app/static/local-data/scripts/step3_scrape_diplomas.py` - ~44 diploma entries output
+- **TEST-022**: Visual regression - compare before/after screenshots of all 3 pages in light and dark mode
+- **TEST-023**: Contrast audit - verify WCAG AA (4.5:1) for all text against backgrounds in both modes
+- **TEST-024**: Functional regression - run `pytest tests/` to ensure no API or security tests break
+- **TEST-025**: Mobile responsive - verify no horizontal scroll or layout breaks at 375px width
+- **TEST-026**: Theme toggle - verify FOUC prevention, system preference detection, and manual toggle all work
+- **TEST-027**: Visual check: home page light mode - hero, search bar, module cards, pagination, footer
+- **TEST-028**: Visual check: home page dark mode - same components, verify contrast
+- **TEST-029**: Visual check: comparison page light + dark - dual search, VS badge, comparison table
+- **TEST-030**: Visual check: reviews page light + dark - stats, filter toolbar, review cards
 - **TEST-031**: Functional check: search, filter, sort, pagination, detail modal, review CRUD all work
 - **TEST-032**: Mobile check: responsive layout at 375px, 768px, 1024px viewports
 - **TEST-033**: Cross-browser testing (Chrome, Firefox, Safari, Edge)
@@ -1229,7 +1229,7 @@ The handler pipeline must run in this exact order, each returning early:
 - **TEST-S01**: Mass assignment blocked (cannot inject extra fields via API)
 - **TEST-S02**: SQL injection payloads rejected in module code, comment, search
 - **TEST-S03**: XSS payloads stored in reviews are escaped on output
-- **TEST-S04**: Boundary conditions — module code length, comment length, empty/whitespace/null-byte/unicode inputs
+- **TEST-S04**: Boundary conditions - module code length, comment length, empty/whitespace/null-byte/unicode inputs
 - **TEST-C01**: Gemini comparison generation works with valid payload
 - **TEST-C02**: Unknown module rejected in comparison
 - **TEST-C03**: Missing Gemini key returns appropriate error
@@ -1251,14 +1251,14 @@ The handler pipeline must run in this exact order, each returning early:
 
 ## 7. Risks & Assumptions
 
-- **RISK-001**: Large dataset (537 modules) may cause slow initial load — Mitigation: loading indicator + per-process cache with 5-minute TTL
-- **RISK-002**: PostgreSQL outage affects module data and reviews — Mitigation: SQLite fallback for tests and local dev
-- **RISK-003**: Tailwind CDN adds runtime CSS generation — Mitigation: acceptable for student project scale
-- **RISK-004**: Glassmorphism effects may not render on older browsers — Mitigation: graceful degradation with fallback solid backgrounds
-- **RISK-005**: Dark mode contrast may be insufficient on certain components — Mitigation: WCAG AA 4.5:1 ratio verified
-- **RISK-006**: Theme toggle may flash on page load (FOUC) — Mitigation: inline `<head>` script applies theme before render
-- **RISK-007**: Scraping scripts depend on RP website structure — Mitigation: monitor scraping workflow, fix as needed
-- **RISK-008**: Flask-Limiter in-memory storage is per-process — Mitigation: acceptable for single-server deployment
+- **RISK-001**: Large dataset (537 modules) may cause slow initial load - Mitigation: loading indicator + per-process cache with 5-minute TTL
+- **RISK-002**: PostgreSQL outage affects module data and reviews - Mitigation: SQLite fallback for tests and local dev
+- **RISK-003**: Tailwind CDN adds runtime CSS generation - Mitigation: acceptable for student project scale
+- **RISK-004**: Glassmorphism effects may not render on older browsers - Mitigation: graceful degradation with fallback solid backgrounds
+- **RISK-005**: Dark mode contrast may be insufficient on certain components - Mitigation: WCAG AA 4.5:1 ratio verified
+- **RISK-006**: Theme toggle may flash on page load (FOUC) - Mitigation: inline `<head>` script applies theme before render
+- **RISK-007**: Scraping scripts depend on RP website structure - Mitigation: monitor scraping workflow, fix as needed
+- **RISK-008**: Flask-Limiter in-memory storage is per-process - Mitigation: acceptable for single-server deployment
 - **ASSUMPTION-001**: Users have modern browsers with JavaScript support
 - **ASSUMPTION-002**: Tailwind CSS CDN and Google Fonts CDN are accessible
 - **ASSUMPTION-003**: Python 3.12+ is deployed (Dockerfile uses `python:3.12-slim`)

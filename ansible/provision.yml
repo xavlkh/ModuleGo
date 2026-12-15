@@ -1,0 +1,165 @@
+---
+# provision.yml — One-time (idempotent) provisioning for the GCE e2-micro VM.
+# Deployment stays on the GitHub Actions CD workflow (deploy/gce/deploy.sh).
+# Run from Cloud Shell after creating the VM and the deploy SSH key:
+#   ansible-playbook -i ansible/inventory/gce.ini ansible/provision.yml \
+#     -e "ansible_host=$VM_IP"
+
+- name: Provision ModuleGo VM
+  hosts: gce
+  become: true
+  gather_facts: true
+
+  tasks:
+    - name: Require Debian 12 (the GCE debian-12 image)
+      assert:
+        that:
+          - ansible_distribution == 'Debian'
+          - ansible_distribution_major_version == '12'
+        fail_msg: "provision.yml targets Debian 12 (the GCE debian-12 image)."
+
+    # ── 2 GB swap (the e2-micro has only 1 GB RAM) ──
+    - name: Check active swap
+      command: swapon --show=NAME --noheadings
+      register: swap_active
+      changed_when: false
+      check_mode: false
+
+    - name: Allocate /swapfile
+      shell: fallocate -l 2G /swapfile || dd if=/dev/zero of=/swapfile bs=1M count=2048 status=none
+      args:
+        creates: /swapfile
+
+    - name: Restrict /swapfile permissions
+      file:
+        path: /swapfile
+        mode: "0600"
+
+    - name: Format and enable /swapfile
+      shell: |
+        mkswap /swapfile
+        swapon /swapfile
+      when: "'/swapfile' not in swap_active.stdout"
+
+    - name: Mount /swapfile on boot
+      lineinfile:
+        path: /etc/fstab
+        regexp: '^/swapfile\s'
+        line: '/swapfile none swap sw 0 0'
+        state: present
+
+    # ── Docker Engine + Compose plugin (Debian 12) ──
+    - name: Check if Docker is installed
+      command: docker --version
+      register: docker_check
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Install Docker Engine and Compose plugin
+      when: docker_check.rc != 0
+      block:
+        - name: Install apt prerequisites
+          apt:
+            name:
+              - ca-certificates
+              - curl
+              - gnupg
+            state: present
+            update_cache: true
+            cache_valid_time: 3600
+
+        - name: Create apt keyrings directory
+          file:
+            path: /etc/apt/keyrings
+            state: directory
+            mode: "0755"
+
+        - name: Add Docker apt repository key
+          get_url:
+            url: https://download.docker.com/linux/debian/gpg
+            dest: /etc/apt/keyrings/docker.asc
+            mode: "0644"
+
+        - name: Detect dpkg architecture
+          command: dpkg --print-architecture
+          register: dpkg_arch
+          changed_when: false
+          check_mode: false
+
+        - name: Add Docker apt repository
+          copy:
+            dest: /etc/apt/sources.list.d/docker.list
+            content: "deb [arch={{ dpkg_arch.stdout }} signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian {{ ansible_distribution_release }} stable\n"
+            mode: "0644"
+
+        - name: Install Docker Engine and Compose plugin
+          apt:
+            name:
+              - docker-ce
+              - docker-ce-cli
+              - containerd.io
+              - docker-buildx-plugin
+              - docker-compose-plugin
+            state: present
+            update_cache: true
+
+    - name: Enable and start Docker
+      systemd:
+        name: docker
+        enabled: true
+        state: started
+
+    # ── App directory and initial .env ──
+    - name: Create /opt/modulego
+      file:
+        path: /opt/modulego
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Check for /opt/modulego/.env
+      stat:
+        path: /opt/modulego/.env
+      register: env_file
+
+    - name: Generate /opt/modulego/.env with random secrets
+      when: not env_file.stat.exists
+      block:
+        - name: Generate secrets
+          set_fact:
+            flask_secret_key: "{{ lookup('ansible.builtin.password', '/dev/null', length=64, chars=['hexdigits']) }}"
+            postgres_password: "{{ lookup('ansible.builtin.password', '/dev/null', length=48, chars=['hexdigits']) }}"
+          no_log: true
+
+        - name: Write /opt/modulego/.env
+          template:
+            src: templates/env.gce.j2
+            dest: /opt/modulego/.env
+            owner: root
+            group: root
+            mode: "0600"
+          no_log: true
+
+    # ── Keep logs from filling the 30 GB free disk ──
+    - name: Create journald drop-in directory
+      file:
+        path: /etc/systemd/journald.conf.d
+        state: directory
+        mode: "0755"
+
+    - name: Cap journald disk usage at 500 MB
+      copy:
+        dest: /etc/systemd/journald.conf.d/size.conf
+        content: |
+          [Journal]
+          SystemMaxUse=500M
+        mode: "0644"
+      notify: Restart journald
+
+  handlers:
+    - name: Restart journald
+      systemd:
+        name: systemd-journald
+        state: restarted

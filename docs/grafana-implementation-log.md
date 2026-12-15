@@ -100,9 +100,9 @@ published to the public internet; it is used only between Docker containers.
 
 Added scrape jobs for:
 
-- `app:8000` — Flask request metrics
-- `postgres-exporter:9187` — PostgreSQL health metrics
-- `prometheus:9090` — Prometheus's own health metrics
+- `app:8000` - Flask request metrics
+- `postgres-exporter:9187` - PostgreSQL health metrics
+- `prometheus:9090` - Prometheus's own health metrics
 
 Meaning: Prometheus knows where each source is located on the private Docker
 network and collects new measurements every 15 seconds.

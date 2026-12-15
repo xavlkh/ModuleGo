@@ -1,4 +1,4 @@
-# ModuleGo — Agent Guide
+# ModuleGo - Agent Guide
 
 ## Quick Start
 ```bash
@@ -51,8 +51,8 @@ docs/                               spec, implementation plan, GCP deployment gu
 Dockerfile                          Lean runtime image (no scraper stage)
 docker-compose.yml                  Local stack: PostgreSQL + Flask + nginx + monitoring
 docker-compose.gce.yml              Production stack for the always-free GCE e2-micro VM
-deploy/gce/                         GCE startup.sh, deploy.sh, seed.sh, Caddyfile
-ansible/                            Legacy EC2/Ansible deployment (unused — GCP is the deploy target)
+deploy/gce/                         GCE deploy.sh, seed.sh, Caddyfile
+ansible/                            One-time GCE VM provisioning (swap, Docker, .env); deployment stays on CD
 .github/workflows/cd.yml            Build → GHCR → SSH deploy to GCE VM (master only)
 .github/workflows/seed.yml          Scrape → upload JSON to GCE VM → seed_db.py
 ```
@@ -109,12 +109,12 @@ ansible/                            Legacy EC2/Ansible deployment (unused — GC
 
 ## Coding Style
 - **Lean code:** No unnecessary abstractions, wrappers, or over-engineering. Write the simplest thing that works
-- **Comments:** Only comment *why* behind non-obvious logic — never *what* the code does. Self-document through naming instead. If a comment just restates the code, delete it
-- **Read this codebase for examples:** `app/core.py` ReviewRepository, `utils.js` escapeHtml — clean, direct, no fluff
+- **Comments:** Only comment *why* behind non-obvious logic - never *what* the code does. Self-document through naming instead. If a comment just restates the code, delete it
+- **Read this codebase for examples:** `app/core.py` ReviewRepository, `utils.js` escapeHtml - clean, direct, no fluff
 
 ## Environment (.env)
 ```
-FLASK_SECRET_KEY=xxx                    # required — signs sessions and cookies
+FLASK_SECRET_KEY=xxx                    # required - signs sessions and cookies
 GEMINI_API_KEY=xxx                    # for /api/comparison/generate and /api/gobot
 GEMINI_MODEL=gemini-3.1-flash-lite    # optional, default shown
 DATABASE_URL=postgresql://...         # optional, use PostgreSQL instead of SQLite
@@ -124,10 +124,13 @@ SESSION_COOKIE_SECURE=true            # set in production (HTTPS); defaults to f
 ## Deployment
 Production is a single **Google Compute Engine `e2-micro` VM** in an Always Free
 US region (`us-central1`, `us-east1`, or `us-west1`), running
-`docker-compose.gce.yml` (Caddy HTTPS + PostgreSQL 16 + app + Prometheus/Grafana)
-at `https://mg.xavlee.com` (Grafana: `https://status.mg.xavlee.com`). GitHub
-Actions builds the image, pushes it to GHCR, and deploys the digest over SSH to
-`/opt/modulego` on the VM.
+`docker-compose.gce.yml` (Caddy + PostgreSQL 16 + app + Prometheus/Grafana).
+By default it is served at `https://mg.xavlee.com` (Grafana:
+`https://status.mg.xavlee.com`); public URLs come from the GitHub Actions
+variables `SITE_URL` and `GRAFANA_URL` (defaulting to those hostnames). Plain
+`http://` values serve HTTP (IP-only setups); `https://` hostnames get automatic
+HTTPS from Caddy. GitHub Actions builds the image, pushes it to GHCR, and
+deploys the digest over SSH to `/opt/modulego` on the VM.
 One-time setup and troubleshooting: `docs/gcp-deployment.md`.
 
 - `master` → build + deploy to the VM; `dev` → build image only
@@ -135,12 +138,18 @@ One-time setup and troubleshooting: `docs/gcp-deployment.md`.
   it scrapes on the runner, uploads JSON to the VM, and runs `seed_db.py`
 - GCP credentials are not used in CI; GitHub secrets are `VM_HOST`, `VM_SSH_KEY`,
   `SONAR_TOKEN`, and `GEMINI_API_KEY` / `GRAFANA_ADMIN_PASSWORD` (synced to the
-  VM's `.env` on master deploys)
-- The VM startup script (`deploy/gce/startup.sh`) installs Docker, adds 2 GB swap,
-  and generates `/opt/modulego/.env` (strong random secrets, `WEB_CONCURRENCY=1`)
-- Caddy (`deploy/gce/Caddyfile`) terminates HTTPS for `mg.xavlee.com` (app) and
-  `status.mg.xavlee.com` (Grafana) with automatic Let's Encrypt certificates;
-  `deploy.sh` sets `SESSION_COOKIE_SECURE=true`
+  VM's `.env` on master deploys); variables are `VM_USER`, `SITE_URL`,
+  `GRAFANA_URL`
+- `ansible/provision.yml` is run once from Cloud Shell to provision the VM
+  (Docker, 2 GB swap, journald cap, `/opt/modulego/.env` with strong random
+  secrets and `WEB_CONCURRENCY=1`); it is not used for deployments
+- The VM's original startup script may still exist in GCE metadata; it is
+  idempotent and harmless, but new VMs are provisioned with Ansible instead
+- Caddy (`deploy/gce/Caddyfile`) reads `APP_SITE` / `GRAFANA_SITE`, derived
+  from `SITE_URL` / `GRAFANA_URL` by `cd.yml`; hostname addresses get automatic
+  Let's Encrypt certificates, `http://` addresses serve plain HTTP. `cd.yml`
+  syncs the URLs and `SESSION_COOKIE_SECURE` (`true` for HTTPS, `false` for
+  HTTP) into `/opt/modulego/.env`; `deploy.sh` health-checks those URLs locally
 - `docker-compose.yml` (nginx + monitoring) is for local dev; the GCE stack runs
   a trimmed Prometheus/Grafana setup (7-day retention) on the 1 GB VM + 2 GB swap
 - PostgreSQL tables (`users`, `rp_*`, `reviews`, `review_votes`, `bookmarks`) are
@@ -149,6 +158,6 @@ One-time setup and troubleshooting: `docs/gcp-deployment.md`.
 ## Gotchas
 - Scraped data lives in `app/static/local-data/data/` (gitignored, local-only; not baked into the Docker image). Run `cd app/static/local-data && python run_all.py` to regenerate, then `python seed_db.py` to load into PostgreSQL; on the GCE VM, `seed.yml` handles this automatically
 - Module comparison data is generated on-demand via Gemini (`/api/comparison/generate`)
-- Tests use `monkeypatch` to swap `db_name` to a temp path — never hardcode DB paths
-- GoBot uses Gemini API — respect `GEMINI_TIMEOUT_SECONDS = 25`
-- Career paths seed from JSON into SQLite/PostgreSQL on first boot — if the DB already has rows, seeding is skipped
+- Tests use `monkeypatch` to swap `db_name` to a temp path - never hardcode DB paths
+- GoBot uses Gemini API - respect `GEMINI_TIMEOUT_SECONDS = 25`
+- Career paths seed from JSON into SQLite/PostgreSQL on first boot - if the DB already has rows, seeding is skipped

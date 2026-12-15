@@ -3,7 +3,7 @@
 
 **A better way for RP students to explore, compare, and review modules.**
 
-[![Deploy](https://img.shields.io/badge/Deploy-Google%20Cloud-4285F4?style=for-the-badge&logo=googlecloud&logoColor=white)](#-deploying-to-google-cloud)
+[![Live Demo](https://img.shields.io/badge/Live%20Demo-Google%20Cloud-4285F4?style=for-the-badge&logo=googlecloud&logoColor=white)](https://mg.xavlee.com/)
 
 ![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)
 ![Flask](https://img.shields.io/badge/Flask-000000?style=flat-square&logo=flask&logoColor=white)
@@ -67,8 +67,8 @@ cd app/static/local-data && python run_all.py && cd ../..
 > ```bash
 > cp .env.example .env
 > ```
-> - `FLASK_SECRET_KEY` — prevents users from tampering with sessions and cookies. Generate with: `python -c "import secrets; print(secrets.token_hex(32))"`
-> - `GEMINI_API_KEY` — get from [Google AI Studio](https://aistudio.google.com/apikey) (enables comparisons + chatbot)
+> - `FLASK_SECRET_KEY` - prevents users from tampering with sessions and cookies. Generate with: `python -c "import secrets; print(secrets.token_hex(32))"`
+> - `GEMINI_API_KEY` - get from [Google AI Studio](https://aistudio.google.com/apikey) (enables comparisons + chatbot)
 
 ```bash
 # First time or after code changes (rebuilds image)
@@ -146,8 +146,8 @@ cd ../..
 > ```bash
 > cp .env.example .env
 > ```
-> - `FLASK_SECRET_KEY` — prevents users from tampering with sessions and cookies. Generate with: `python -c "import secrets; print(secrets.token_hex(32))"`
-> - `GEMINI_API_KEY` — get from [Google AI Studio](https://aistudio.google.com/apikey) (enables comparisons + chatbot)
+> - `FLASK_SECRET_KEY` - prevents users from tampering with sessions and cookies. Generate with: `python -c "import secrets; print(secrets.token_hex(32))"`
+> - `GEMINI_API_KEY` - get from [Google AI Studio](https://aistudio.google.com/apikey) (enables comparisons + chatbot)
 
 ```bash
 python wsgi.py
@@ -167,7 +167,7 @@ Visit **http://127.0.0.1:5000**
 python -m pytest -q
 ```
 
-Tests use an in-memory SQLite database — no setup needed.
+Tests use an in-memory SQLite database - no setup needed.
 
 ---
 
@@ -191,18 +191,23 @@ docker compose up -d --build
 
 Open Grafana at `http://127.0.0.1:3000` and Prometheus targets at `http://127.0.0.1:9090/targets`. Both ports bind only to the local machine.
 
-In production, the same monitoring stack runs on the GCE VM with 7-day Prometheus retention and is served over HTTPS by Caddy at **https://status.mg.xavlee.com/**.
+In production, the same monitoring stack runs on the GCE VM with 7-day Prometheus retention. Without a domain, Caddy serves it over HTTP at **http://203.0.113.10:3000/** (replace `203.0.113.10` with your VM's external IP). With a custom domain, Caddy serves it over HTTPS at **https://status.mg.example.com/** (replace `example.com` with your own domain).
 
 ---
 
 ## 🚢 Deploying to Google Cloud
 
 ModuleGo runs on a single **Google Compute Engine `e2-micro` VM** (GCP Always
-Free tier) with PostgreSQL 16, Caddy (automatic HTTPS), and Prometheus + Grafana
-monitoring in Docker, built and deployed by GitHub Actions:
+Free tier) with PostgreSQL 16, Caddy, and Prometheus + Grafana monitoring in
+Docker, built and deployed by GitHub Actions:
 
-- App: **https://mg.xavlee.com/**
-- Grafana dashboard: **https://status.mg.xavlee.com/** (password from the `GRAFANA_ADMIN_PASSWORD` GitHub secret)
+- App: **http://203.0.113.10/** (replace `203.0.113.10` with your VM's external IP; no domain required)
+- Grafana dashboard: **http://203.0.113.10:3000/** (password from the `GRAFANA_ADMIN_PASSWORD` GitHub secret)
+- Optional custom domain with automatic HTTPS: **https://mg.example.com/** and **https://status.mg.example.com/** (replace `example.com` with your own domain)
+
+Public URLs are configured with the `SITE_URL` and `GRAFANA_URL` GitHub Actions
+variables. If they are not set, the workflows default to the maintainer's
+`https://mg.xavlee.com` and `https://status.mg.xavlee.com` deployment.
 
 ```
 Push to master → build image → GHCR → SSH deploy → GCE e2-micro (Caddy + app + postgres + monitoring)
@@ -214,7 +219,8 @@ Push to dev    → build image only
 | `.github/workflows/cd.yml` | Build → GHCR → deploy to the GCE VM |
 | `.github/workflows/seed.yml` | Scrape RP data → upsert into the VM's PostgreSQL (runs after master deploys, weekly, or manually) |
 
-Full one-time setup (VM, Docker bootstrap, SSH deploy key, GitHub secrets):
+Full one-time setup (VM, Ansible provisioning, SSH deploy key, GitHub secrets,
+public URLs):
 **[docs/gcp-deployment.md](docs/gcp-deployment.md)**.
 
 ### Deploy
@@ -238,8 +244,8 @@ ModuleGo/
 │   ├── templates/          HTML pages
 │   └── static/             CSS, JS, and scraped data
 ├── tests/                  Test suite
-├── ansible/                Legacy EC2 deployment (kept for reference, unused)
-├── deploy/gce/             GCE startup, deploy, seed scripts, and Caddyfile
+├── ansible/                Ansible provisioning playbook for the GCE VM (not deployment)
+├── deploy/gce/             GCE deploy and seed scripts, and Caddyfile
 ├── docker-compose.yml      Local Docker stack (app + postgres + nginx + monitoring)
 ├── docker-compose.gce.yml  Production stack for the GCE e2-micro VM
 ├── Dockerfile              Production image
