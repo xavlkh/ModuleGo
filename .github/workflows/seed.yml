@@ -1,32 +1,30 @@
-# Manual workflow to scrape RP data and upsert to EC2 PostgreSQL
-# Trigger: Actions tab → Run workflow → pick environment
+# Scrape RP data and upsert it into PostgreSQL on the GCE VM.
+# Trigger: after a successful CD run on master, Actions → Run workflow, or
+# weekly (Sunday 02:00 UTC).
 name: Seed Database
 
 on:
   schedule:
-    - cron: '0 2 * * 0'  # Every Sunday 2am UTC
+    - cron: '0 2 * * 0'
   workflow_dispatch:
-    inputs:
-      environment:
-        description: 'Target environment'
-        required: true
-        type: choice
-        options:
-          - dev-db
-          - prod-db
+  workflow_run:
+    workflows: [CD]
+    types: [completed]
+    branches: [master]
 
 jobs:
   seed:
     name: Seed Database
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    # Defaults to prod-db on schedule (workflow_dispatch unavailable for cron triggers)
-    environment: ${{ inputs.environment || 'prod-db' }}
     permissions:
       contents: read
 
     steps:
       - name: Checkout
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Set up Python 3.12
         uses: actions/setup-python@v5
@@ -44,78 +42,42 @@ jobs:
         run: |
           python app/static/local-data/run_all.py
           echo "=== Scraper output ==="
-          ls -la app/static/local-data/data/ || echo "No data directory"
-          ls -la app/static/local-data/data/*.json 2>/dev/null || echo "No JSON files produced"
+          ls -la app/static/local-data/data/*.json
 
       - name: Configure SSH
-        run: |
-          mkdir -p ~/.ssh
-          printf '%s\n' "${{ secrets.EC2_SSH_PRIVATE_KEY }}" > ~/.ssh/id.pem
-          chmod 600 ~/.ssh/id.pem
-          ssh-keyscan -H ${{ vars.EC2_IP }} >> ~/.ssh/known_hosts 2>/dev/null
-
-      - name: Upload files and seed database
         env:
-          EC2_IP: ${{ vars.EC2_IP }}
-          PG_USER: ${{ secrets.POSTGRES_USER || 'modulego' }}
-          PG_PASS: ${{ secrets.POSTGRES_PASSWORD || 'modulego' }}
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
         run: |
-          SSH_KEY=~/.ssh/id.pem
-          SSH="ssh -i ${SSH_KEY} ubuntu@${EC2_IP}"
-          SCP="scp -i ${SSH_KEY}"
-
-          if [ "${{ inputs.environment || 'prod-db' }}" = "dev-db" ]; then
-            DB_NAME="modulego_dev"
-            COMPOSE_FILE="/home/ubuntu/modulego-dev/docker-compose.yml"
-          else
-            DB_NAME="modulego"
-            COMPOSE_FILE="/home/ubuntu/modulego-prod/docker-compose.yml"
-          fi
-
-          echo "=== Checking local files ==="
-          ls -la app/static/local-data/data/*.json seed_db.py 2>&1
-          if ! ls app/static/local-data/data/*.json 1>/dev/null 2>&1; then
-            echo "ERROR: No JSON files from scraper"
+          if [ -z "$VM_HOST" ] || [ -z "$VM_SSH_KEY" ]; then
+            echo "Set repository secrets VM_HOST and VM_SSH_KEY first (see docs/gcp-deployment.md)."
             exit 1
           fi
+          mkdir -p ~/.ssh
+          printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/modulego_deploy
+          chmod 600 ~/.ssh/modulego_deploy
+          ssh-keyscan -H "$VM_HOST" >> ~/.ssh/known_hosts
 
-          echo "=== Uploading to EC2 ==="
-          $SCP app/static/local-data/data/*.json seed_db.py ubuntu@${EC2_IP}:/tmp/
-          echo "=== Verifying upload ==="
-          $SSH "ls -la /tmp/seed_db.py /tmp/*.json"
-
-          echo "=== Getting container ID ==="
-          # docker compose ps -q may behave differently via SSH; fallback to name-based filter
-          CONTAINER=$($SSH "docker compose -f ${COMPOSE_FILE} ps -q app" | tr -d '\r\n')
-          if [ -z "$CONTAINER" ]; then
-            COMPOSE_PROJECT=$(basename $(dirname ${COMPOSE_FILE}))
-            CONTAINER=$($SSH "docker ps -q --filter 'name=${COMPOSE_PROJECT}' --filter 'name=app'" | head -1 | tr -d '\r\n')
-          fi
-          echo "Container: [${CONTAINER}]"
-          if [ -z "$CONTAINER" ]; then
-            echo "ERROR: Container not found"
-            exit 1
-          fi
-
-          echo "=== Copying seed_db.py into container ==="
-          $SSH "docker cp /tmp/seed_db.py ${CONTAINER}:/srv/seed_db.py"
-          echo "=== Copying JSON files into container ==="
-          $SSH "docker exec --user root ${CONTAINER} mkdir -p /srv/app/static/local-data/data"
-          for f in rp_career_paths.json rp_courses.json rp_minors.json rp_modules_synopsis.json; do
-            $SSH "docker cp /tmp/$f ${CONTAINER}:/srv/app/static/local-data/data/$f"
-          done
-
-          echo "=== Running seed ==="
-          $SSH "docker exec -e DATABASE_URL=postgresql://${PG_USER}:${PG_PASS}@postgres:5432/${DB_NAME} ${CONTAINER} python /srv/seed_db.py"
-
-          echo "=== Cleaning up container ==="
-          $SSH "docker exec --user root ${CONTAINER} rm -f /srv/seed_db.py" || true
-          for f in rp_career_paths.json rp_courses.json rp_minors.json rp_modules_synopsis.json; do
-            $SSH "docker exec --user root ${CONTAINER} rm -f /srv/app/static/local-data/data/$f" || true
-          done
-
-      # Run even if seed fails — don't leave temp files on EC2
-      - name: Cleanup EC2 temp files
-        if: always()
+      - name: Upload scraped data
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ vars.VM_USER || 'deploy' }}
         run: |
-          ssh -i ~/.ssh/id.pem ubuntu@${{ vars.EC2_IP }} "rm -f /tmp/*.json /tmp/seed_db.py /tmp/.env" || true
+          ssh -i ~/.ssh/modulego_deploy -o StrictHostKeyChecking=yes "${VM_USER}@${VM_HOST}" \
+            "rm -rf /tmp/modulego-data && mkdir -p /tmp/modulego-data"
+          scp -i ~/.ssh/modulego_deploy -o StrictHostKeyChecking=yes \
+            app/static/local-data/data/rp_modules_synopsis.json \
+            app/static/local-data/data/rp_courses.json \
+            app/static/local-data/data/rp_minors.json \
+            app/static/local-data/data/rp_career_paths.json \
+            "${VM_USER}@${VM_HOST}:/tmp/modulego-data/"
+          scp -i ~/.ssh/modulego_deploy -o StrictHostKeyChecking=yes \
+            deploy/gce/seed.sh "${VM_USER}@${VM_HOST}:/tmp/modulego-seed.sh"
+
+      - name: Seed database
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ vars.VM_USER || 'deploy' }}
+        run: |
+          ssh -i ~/.ssh/modulego_deploy -o StrictHostKeyChecking=yes "${VM_USER}@${VM_HOST}" \
+            "sudo bash /tmp/modulego-seed.sh /tmp/modulego-data && rm -rf /tmp/modulego-data /tmp/modulego-seed.sh"

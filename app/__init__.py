@@ -4,6 +4,7 @@ import logging
 import os
 import subprocess
 
+import psycopg2
 from datetime import datetime, timezone
 from dotenv import load_dotenv
 from flask import Flask
@@ -51,7 +52,7 @@ def create_app():
         SECRET_KEY=secret_key,
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE='Lax',
-        SESSION_COOKIE_SECURE=False,
+        SESSION_COOKIE_SECURE=os.environ.get('SESSION_COOKIE_SECURE', 'false').lower() == 'true',
         PERMANENT_SESSION_LIFETIME=30 * 24 * 60 * 60,  # 30 days in seconds
         DATABASE_URL=os.environ.get('DATABASE_URL'),
     )
@@ -143,7 +144,15 @@ def create_app():
             init_db()
     elif use_postgres():
         with app.app_context():
-            _init_pg_db(app)
+            try:
+                _init_pg_db(app)
+            except psycopg2.Error:
+                # Still bind the port when the database is briefly unavailable;
+                # log loudly instead of crashing the container.
+                log.exception(
+                    'PostgreSQL unavailable at startup — skipping schema and seed. '
+                    'Check DATABASE_URL and that PostgreSQL is running.'
+                )
 
     return app
 
@@ -209,9 +218,65 @@ def _init_pg_db(app):
                     MODULES JSONB DEFAULT '[]',
                     ELIGIBILITY TEXT DEFAULT '')'''
             )
+            cur.execute(
+                '''CREATE TABLE IF NOT EXISTS reviews
+                   (id BIGSERIAL PRIMARY KEY,
+                    module_code TEXT NOT NULL,
+                    rating INTEGER NOT NULL CHECK (rating >= 1 AND rating <= 5),
+                    comment TEXT NOT NULL DEFAULT '',
+                    created_at TIMESTAMPTZ DEFAULT NOW(),
+                    updated_at TIMESTAMPTZ,
+                    user_id TEXT,
+                    guest_owner_hash TEXT,
+                    is_anonymous BOOLEAN NOT NULL DEFAULT TRUE,
+                    author_display_name TEXT)'''
+            )
+            cur.execute(
+                'CREATE INDEX IF NOT EXISTS idx_reviews_module_code '
+                'ON reviews (module_code)'
+            )
+            cur.execute(
+                '''CREATE UNIQUE INDEX IF NOT EXISTS uq_reviews_account_module
+                   ON reviews (module_code, user_id) WHERE user_id IS NOT NULL'''
+            )
+            cur.execute(
+                '''CREATE UNIQUE INDEX IF NOT EXISTS uq_reviews_guest_module
+                   ON reviews (module_code, guest_owner_hash)
+                   WHERE guest_owner_hash IS NOT NULL'''
+            )
+            cur.execute(
+                '''CREATE TABLE IF NOT EXISTS review_votes
+                   (id BIGSERIAL PRIMARY KEY,
+                    review_id BIGINT NOT NULL REFERENCES reviews(id) ON DELETE CASCADE,
+                    user_id TEXT,
+                    guest_owner_hash TEXT,
+                    vote_type SMALLINT NOT NULL CHECK (vote_type IN (1, -1)),
+                    created_at TIMESTAMPTZ DEFAULT NOW())'''
+            )
+            cur.execute(
+                'CREATE INDEX IF NOT EXISTS idx_review_votes_review_id '
+                'ON review_votes (review_id)'
+            )
+            cur.execute(
+                '''CREATE UNIQUE INDEX IF NOT EXISTS uq_votes_account_review
+                   ON review_votes (review_id, user_id)
+                   WHERE user_id IS NOT NULL'''
+            )
+            cur.execute(
+                '''CREATE UNIQUE INDEX IF NOT EXISTS uq_votes_guest_review
+                   ON review_votes (review_id, guest_owner_hash)
+                   WHERE guest_owner_hash IS NOT NULL'''
+            )
+            cur.execute(
+                '''CREATE TABLE IF NOT EXISTS bookmarks
+                   (user_id TEXT NOT NULL,
+                    module_code TEXT NOT NULL,
+                    created_at TIMESTAMPTZ DEFAULT NOW(),
+                    PRIMARY KEY (user_id, module_code))'''
+            )
         conn.commit()
     except psycopg2.Error:
-        pass
+        log.exception('Failed to create PostgreSQL schema')
 
     _seed_pg_career_paths(LOCAL_DATA_DIR, _CAREER_PATHS_TABLE)
     _seed_pg_modules(LOCAL_DATA_DIR)

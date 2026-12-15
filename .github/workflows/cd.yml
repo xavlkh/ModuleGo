@@ -1,19 +1,20 @@
-# CI/CD pipeline: build Docker image → push to GHCR → deploy to EC2 via Ansible
-# master branch → production (port 80), dev branch → development (port 5000)
+# CI/CD: build image → GHCR → deploy to the always-free GCE e2-micro VM.
+# master → production VM; dev → image build only.
 name: CD
 
 on:
   push:
     branches: [master, dev]
+  workflow_dispatch:
 
-# Don't cancel in-progress deploys — a half-finished deploy leaves the server in a broken state
+# Don't cancel in-progress deploys — a half-finished deploy leaves the VM
+# pulling/restarting containers.
 concurrency:
   group: deploy-${{ github.ref }}
   cancel-in-progress: false
 
 env:
   REGISTRY: ghcr.io
-  IMAGE_NAME: ${{ github.repository }}
 
 jobs:
   build:
@@ -24,7 +25,7 @@ jobs:
       packages: write
 
     outputs:
-      environment: ${{ steps.env.outputs.environment }}
+      image: ${{ steps.image.outputs.ref }}
 
     steps:
       - name: Checkout
@@ -32,14 +33,11 @@ jobs:
         with:
           persist-credentials: false
 
-      - name: Detect target environment
-        id: env
-        run: |
-          if [[ "${{ github.ref }}" == "refs/heads/master" ]]; then
-            echo "environment=prod" >> $GITHUB_OUTPUT
-          else
-            echo "environment=dev" >> $GITHUB_OUTPUT
-          fi
+      # Docker/OCI repository names must be lowercase; GitHub repo names can
+      # contain uppercase letters (e.g. ModuleGo).
+      - name: Resolve lowercase image name
+        id: repo
+        run: echo "name=$(echo '${{ github.repository }}' | tr '[:upper:]' '[:lower:]')" >> "$GITHUB_OUTPUT"
 
       - name: Log in to GHCR
         uses: docker/login-action@9780b0c442fbb1117ed29e0efdff1e18412f7567 # v3.3.0
@@ -52,13 +50,14 @@ jobs:
         id: meta
         uses: docker/metadata-action@902fa8ec7d6ecbf8d84d538b9b233a880e428804 # v5.7.0
         with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
+          images: ${{ env.REGISTRY }}/${{ steps.repo.outputs.name }}
           tags: |
             type=ref,event=branch
             type=raw,value=latest,enable={{is_default_branch}}
             type=sha,prefix=
 
       - name: Build and push image
+        id: build
         uses: docker/build-push-action@48aba3b46d1b1fec4febb7c5d0c644b249a11355 # v6.10.0
         with:
           context: .
@@ -66,21 +65,27 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
 
+      # The VM pulls by digest so deployments are immutable/reproducible
+      - name: Capture image digest
+        id: image
+        run: echo "ref=${{ env.REGISTRY }}/${{ steps.repo.outputs.name }}@${{ steps.build.outputs.digest }}" >> $GITHUB_OUTPUT
+
       - name: Make package public
         continue-on-error: true
         run: |
-          PKG_NAME=$(echo "${{ env.IMAGE_NAME }}" | tr '[:upper:]' '[:lower:]')
+          # API expects the package name only (modulego), not owner/repo.
+          PKG_NAME="${{ steps.repo.outputs.name }}"
+          PKG_NAME="${PKG_NAME##*/}"
           gh api -X PATCH "/user/packages/container/${PKG_NAME}/visibility" \
             -f visibility=public
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
   deploy:
-    name: Deploy (${{ needs.build.outputs.environment }})
+    name: Deploy (GCE VM)
     needs: build
+    if: github.ref == 'refs/heads/master'
     runs-on: ubuntu-latest
-    # Dynamic environment name preserves GitHub environment protection rules (approval gates)
-    environment: ${{ needs.build.outputs.environment == 'prod' && 'production' || 'development' }}
     permissions:
       contents: read
 
@@ -90,52 +95,55 @@ jobs:
         with:
           persist-credentials: false
 
-      # Map environment to config — avoids duplicating the entire deploy job for prod/dev
-      - name: Resolve deploy settings
-        id: settings
-        run: |
-          ENV="${{ needs.build.outputs.environment }}"
-          if [ "$ENV" = "prod" ]; then
-            echo "ssh_key=modulego-prod.pem" >> $GITHUB_OUTPUT
-            echo "inventory=ansible/inventory/prod.ini" >> $GITHUB_OUTPUT
-            echo "port=80" >> $GITHUB_OUTPUT
-          else
-            echo "ssh_key=modulego-dev.pem" >> $GITHUB_OUTPUT
-            echo "inventory=ansible/inventory/dev.ini" >> $GITHUB_OUTPUT
-            echo "port=5000" >> $GITHUB_OUTPUT
-          fi
-
-      - name: Install Ansible
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y ansible
-
       - name: Configure SSH
-        run: |
-          mkdir -p ~/.ssh
-          printf '%s\n' "${{ secrets.EC2_SSH_PRIVATE_KEY }}" > ~/.ssh/${{ steps.settings.outputs.ssh_key }}
-          chmod 600 ~/.ssh/${{ steps.settings.outputs.ssh_key }}
-          ssh-keyscan -H ${{ vars.EC2_IP }} >> ~/.ssh/known_hosts 2>/dev/null || true
-
-      - name: Deploy to EC2 via Ansible
         env:
-          GRAFANA_ADMIN_PASSWORD: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_SSH_KEY: ${{ secrets.VM_SSH_KEY }}
         run: |
-          COMMIT_SHA=$(git rev-parse --short HEAD)
-          ansible-playbook -i ${{ steps.settings.outputs.inventory }} ansible/playbook.yml -e "ansible_host=${{ vars.EC2_IP }} env=${{ needs.build.outputs.environment }} ghcr_token=${{ secrets.GITHUB_TOKEN }} gemini_api_key=${{ secrets.GEMINI_API_KEY }} flask_secret_key=${{ secrets.FLASK_SECRET_KEY }} commit_hash=${COMMIT_SHA}"
+          if [ -z "$VM_HOST" ] || [ -z "$VM_SSH_KEY" ]; then
+            echo "Set repository secrets VM_HOST and VM_SSH_KEY first (see docs/gcp-deployment.md)."
+            exit 1
+          fi
+          mkdir -p ~/.ssh
+          printf '%s\n' "$VM_SSH_KEY" > ~/.ssh/modulego_deploy
+          chmod 600 ~/.ssh/modulego_deploy
+          ssh-keyscan -H "$VM_HOST" >> ~/.ssh/known_hosts
 
-      - name: Verify deployment
-        id: verify
+      - name: Upload compose file and deploy script
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ vars.VM_USER || 'deploy' }}
         run: |
-          for i in 1 2 3 4 5; do
-            sleep 5
-            if curl -sf http://${{ vars.EC2_IP }}:${{ steps.settings.outputs.port }}; then
-              echo "App is up!"
-              echo "success=true" >> $GITHUB_OUTPUT
+          SSH="ssh -i ~/.ssh/modulego_deploy -o StrictHostKeyChecking=yes ${VM_USER}@${VM_HOST}"
+          SCP="scp -i ~/.ssh/modulego_deploy -o StrictHostKeyChecking=yes"
+          $SSH "sudo mkdir -p /opt/modulego"
+          $SCP docker-compose.gce.yml deploy/gce/deploy.sh "${VM_USER}@${VM_HOST}:/tmp/"
+
+      - name: Deploy over SSH
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+          VM_USER: ${{ vars.VM_USER || 'deploy' }}
+          IMAGE: ${{ needs.build.outputs.image }}
+          COMMIT_SHA: ${{ github.sha }}
+        run: |
+          ssh -i ~/.ssh/modulego_deploy -o StrictHostKeyChecking=yes "${VM_USER}@${VM_HOST}" \
+            "sudo install -m 644 /tmp/docker-compose.gce.yml /opt/modulego/docker-compose.gce.yml \
+             && sudo install -m 755 /tmp/deploy.sh /opt/modulego/deploy.sh \
+             && sudo /opt/modulego/deploy.sh '${IMAGE}' '${COMMIT_SHA}' \
+             && rm -f /tmp/docker-compose.gce.yml /tmp/deploy.sh"
+
+      - name: Verify public URL
+        env:
+          VM_HOST: ${{ secrets.VM_HOST }}
+        run: |
+          for attempt in 1 2 3 4 5; do
+            if curl -fsS --max-time 10 "http://${VM_HOST}/" > /dev/null \
+              && curl -fsS --max-time 10 "http://${VM_HOST}/api/reviews" > /dev/null; then
+              echo "ModuleGo is live at http://${VM_HOST}/"
               exit 0
             fi
-            echo "Attempt $i failed, retrying..."
+            echo "Attempt $attempt failed, retrying..."
+            sleep 5
           done
-          echo "App failed to start after 5 attempts"
-          echo "success=false" >> $GITHUB_OUTPUT
+          echo "App failed to respond or database-backed /api/reviews failed"
           exit 1

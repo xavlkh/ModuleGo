@@ -23,6 +23,6 @@ ENV DATABASE_PATH=/srv/data/modulego.db \
 
 USER modulego
 
-EXPOSE 5000 8000
+EXPOSE 5000 8000 8080
 
 CMD ["sh", "-c", "rm -rf /tmp/prometheus && mkdir -p /tmp/prometheus && exec gunicorn -c gunicorn.conf.py wsgi:app"]

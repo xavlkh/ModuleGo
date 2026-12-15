@@ -1,0 +1,59 @@
+# Production stack for the single always-free e2-micro GCE VM.
+# Local development keeps using docker-compose.yml (nginx + monitoring).
+name: modulego
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-modulego}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in /opt/modulego/.env}
+      POSTGRES_DB: ${POSTGRES_DB:-modulego}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  app:
+    image: ${GHCR_IMAGE:-ghcr.io/xavlkh/modulego:latest}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # Served directly (no nginx) to save RAM and preserve the real client IP
+    # for Flask-Limiter; nginx in docker-compose.yml is local-only.
+    ports:
+      - "80:5000"
+    environment:
+      DATABASE_URL: "postgresql://${POSTGRES_USER:-modulego}:${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in /opt/modulego/.env}@postgres:5432/${POSTGRES_DB:-modulego}"
+      FLASK_SECRET_KEY: "${FLASK_SECRET_KEY:?Set FLASK_SECRET_KEY in /opt/modulego/.env}"
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      # Plain HTTP via VM IP by default; set SESSION_COOKIE_SECURE=true in .env
+      # once HTTPS is in front.
+      SESSION_COOKIE_SECURE: "${SESSION_COOKIE_SECURE:-false}"
+      WEB_CONCURRENCY: ${WEB_CONCURRENCY:-1}
+      COMMIT_HASH: "${COMMIT_HASH:-}"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import socket; s=socket.socket(); s.settimeout(2); s.connect(('localhost',5000)); s.close()\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      # First boot creates and seeds the schema on a shared-core VM.
+      start_period: 60s
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  pgdata:

@@ -3,7 +3,7 @@
 
 **A better way for RP students to explore, compare, and review modules.**
 
-[![Live Demo](https://img.shields.io/badge/%F0%9F%9A%80%20Live%20Demo-EC2-FF9900?style=for-the-badge&logo=amazonwebservices&logoColor=white)](http://ec2-47-130-46-184.ap-southeast-1.compute.amazonaws.com/)
+[![Deploy](https://img.shields.io/badge/Deploy-Google%20Cloud-4285F4?style=for-the-badge&logo=googlecloud&logoColor=white)](#-deploying-to-google-cloud)
 
 ![Python](https://img.shields.io/badge/Python-3776AB?style=flat-square&logo=python&logoColor=white)
 ![Flask](https://img.shields.io/badge/Flask-000000?style=flat-square&logo=flask&logoColor=white)
@@ -193,29 +193,28 @@ Open Grafana at `http://127.0.0.1:3000` and Prometheus targets at `http://127.0.
 
 ---
 
-## 🚢 Deploying to AWS EC2
+## 🚢 Deploying to Google Cloud
 
-ModuleGo can be deployed to AWS EC2 with automated CI/CD.
-
-### How It Works
+ModuleGo runs on a single **Google Compute Engine `e2-micro` VM** (GCP Always
+Free tier) with PostgreSQL 16 in Docker, built and deployed by GitHub Actions.
 
 ```
-Push to master → GitHub Actions builds Docker → Pushes to GHCR → Ansible deploys to EC2
-Push to dev    → Same flow, different server
+Push to master → build image → GHCR → SSH deploy → GCE e2-micro (app + postgres)
+Push to dev    → build image only
 ```
 
-### Setup (One-Time)
+| Workflow | Purpose |
+|----------|---------|
+| `.github/workflows/cd.yml` | Build → GHCR → deploy to the GCE VM |
+| `.github/workflows/seed.yml` | Scrape RP data → upsert into the VM's PostgreSQL (runs after master deploys, weekly, or manually) |
 
-1. **Create a GitHub secret:** `EC2_SSH_PRIVATE_KEY` (your SSH private key)
-2. **Create GitHub environments:** `production` and `development`
-3. **Set `EC2_IP` variable** in each environment with your server's public IP
-4. **Enable GHCR:** Settings → Actions → Read and write permissions
+Full one-time setup (VM, Docker bootstrap, SSH deploy key, GitHub secrets):
+**[docs/gcp-deployment.md](docs/gcp-deployment.md)**.
 
 ### Deploy
 
 ```bash
-git push origin master    # → Production (port 80)
-git push origin dev       # → Development (port 5000)
+git push origin master    # → builds and deploys to the VM
 ```
 
 ---
@@ -233,10 +232,12 @@ ModuleGo/
 │   ├── templates/          HTML pages
 │   └── static/             CSS, JS, and scraped data
 ├── tests/                  Test suite
-├── ansible/                Server deployment scripts
-├── docker-compose.yml      Docker config
+├── ansible/                Legacy EC2 deployment (kept for reference, unused)
+├── deploy/gce/             GCE startup, deploy, and seed scripts
+├── docker-compose.yml      Local Docker stack (app + postgres + nginx + monitoring)
+├── docker-compose.gce.yml  Production stack for the GCE e2-micro VM
 ├── Dockerfile              Production image
-└── nginx.conf              Reverse proxy config
+└── nginx.conf              Reverse proxy config (local stack)
 ```
 
 ## 🛠️ Tech Stack
@@ -248,7 +249,7 @@ ModuleGo/
 | 🎨 Frontend | Vanilla JavaScript, Tailwind CSS, Lucide Icons |
 | 🤖 AI | Google Gemini (comparisons + chatbot) |
 | 🔐 Auth | Flask-Login + bcrypt (accounts) / Signed cookies (guests) |
-| 🚀 Deploy | Docker, Nginx, Ansible, GitHub Actions, AWS EC2 |
+| 🚀 Deploy | Docker, GitHub Actions, Google Compute Engine (Always Free e2-micro) |
 | 🕷️ Scraping | Playwright, Crawl4AI, BeautifulSoup |
 
 ---
