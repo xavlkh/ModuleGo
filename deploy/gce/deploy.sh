@@ -37,25 +37,49 @@ docker compose -f "$COMPOSE_FILE" pull app caddy
 echo "Starting containers"
 docker compose -f "$COMPOSE_FILE" up -d --remove-orphans
 
-echo "Waiting for app and Grafana health checks..."
-for attempt in $(seq 1 60); do
-  # Route to local Caddy and validate the public certificate/hostnames; --resolve
-  # avoids relying on hairpin NAT. /api/reviews is backed by PostgreSQL, so this
-  # catches a missing/broken schema as well as a dead web process.
-  if curl -fsS --max-time 5 --resolve mg.xavlee.com:443:127.0.0.1 https://mg.xavlee.com/ > /dev/null \
-    && curl -fsS --max-time 5 --resolve mg.xavlee.com:443:127.0.0.1 https://mg.xavlee.com/api/reviews > /dev/null \
-    && curl -fsS --max-time 5 --resolve status.mg.xavlee.com:443:127.0.0.1 https://status.mg.xavlee.com/api/health > /dev/null; then
-    echo "ModuleGo and Grafana are healthy."
-    docker compose -f "$COMPOSE_FILE" ps
-    exit 0
-  fi
-  sleep 3
-done
+# Route to local Caddy and validate the public certificate/hostnames; --resolve
+# avoids relying on hairpin NAT. /api/reviews is backed by PostgreSQL, so this
+# catches a missing/broken schema as well as a dead web process.
+check_app() {
+  curl -fsS --max-time 5 --resolve mg.xavlee.com:443:127.0.0.1 https://mg.xavlee.com/ > /dev/null \
+    && curl -fsS --max-time 5 --resolve mg.xavlee.com:443:127.0.0.1 https://mg.xavlee.com/api/reviews > /dev/null
+}
 
-echo "App did not become healthy in time. Recent logs:"
-docker compose -f "$COMPOSE_FILE" logs --tail=60 caddy || true
-docker compose -f "$COMPOSE_FILE" logs --tail=80 app || true
-docker compose -f "$COMPOSE_FILE" logs --tail=40 postgres || true
-docker compose -f "$COMPOSE_FILE" logs --tail=60 grafana || true
-docker compose -f "$COMPOSE_FILE" logs --tail=40 prometheus || true
-exit 1
+check_grafana() {
+  curl -fsS --max-time 5 --resolve status.mg.xavlee.com:443:127.0.0.1 https://status.mg.xavlee.com/api/health > /dev/null
+}
+
+wait_healthy() {
+  local label="$1" attempts="$2" check="$3"
+  echo "Waiting for $label..."
+  for attempt in $(seq 1 "$attempts"); do
+    if $check; then
+      echo "$label is healthy."
+      return 0
+    fi
+    sleep 3
+  done
+  echo "$label did not become healthy in time."
+  return 1
+}
+
+if ! wait_healthy "ModuleGo" 60 check_app; then
+  echo "Recent logs:"
+  docker compose -f "$COMPOSE_FILE" logs --tail=60 caddy || true
+  docker compose -f "$COMPOSE_FILE" logs --tail=80 app || true
+  docker compose -f "$COMPOSE_FILE" logs --tail=40 postgres || true
+  exit 1
+fi
+
+# Grafana's first boot runs SQLite migrations; on the shared-core e2-micro that
+# can take several minutes, so allow a much longer window than for the app.
+if ! wait_healthy "Grafana" 240 check_grafana; then
+  echo "Recent logs:"
+  docker compose -f "$COMPOSE_FILE" logs --tail=60 caddy || true
+  docker compose -f "$COMPOSE_FILE" logs --tail=60 grafana || true
+  docker compose -f "$COMPOSE_FILE" logs --tail=40 prometheus || true
+  exit 1
+fi
+
+docker compose -f "$COMPOSE_FILE" ps
+exit 0
