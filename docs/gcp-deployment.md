@@ -356,7 +356,7 @@ gcloud compute firewall-rules delete modulego-allow-https --quiet
 | Grafana `502 Bad Gateway` or slow VM | On the 1 GB VM Grafana/Prometheus share memory with the app and use swap. Check `sudo docker compose -f docker-compose.gce.yml ps` and `logs grafana`; free memory with `free -h`. Grafana password comes from the `GRAFANA_ADMIN_PASSWORD` secret synced on deploy. |
 | `unauthorized`/`denied` pulling GHCR image | GHCR package is private. Make it public in GitHub package settings. |
 | App container restarts / exits | Check logs: `sudo docker compose -f docker-compose.gce.yml logs --tail=100 app`. Common causes: missing `.env`, `DATABASE_URL` auth failure (password mismatch with existing volume), or OOM (check `free -h` shows swap). |
-| First boot times out but later works | Shared-core VM took longer than 60s to start; check logs then re-run deploy. |
+| First boot times out but later works | Shared-core VM is slow: `deploy.sh` waits up to ~3 min for the app and up to ~12 min for Grafana's first boot (SQLite migrations). Check logs if it still fails. |
 | Module lists are empty after deploy | Wait for the **Seed Database** workflow triggered by CD to finish, or run it manually from the Actions tab and check its logs. |
 | Reviews/bookmarks return 500 | Old image without the Postgres schema fix in `_init_pg_db()`. Ensure the VM is running the image built from the current `master`. |
 | `psql: FATAL: password authentication failed` | `/opt/modulego/.env` password was changed after the `pgdata` volume was initialized. Restore the old password in `.env` or reset the volume (`docker compose down -v`, destroys data). |
